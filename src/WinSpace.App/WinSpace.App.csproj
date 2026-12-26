@@ -1,0 +1,59 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- The Windows 10 2004 SDK version gives access to clipboard history (to keep fixes out of Win+V). -->
+    <!-- The Windows 11 SDK adds screen recording without the yellow capture border; it still runs on Windows 10 2004+. -->
+    <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <!-- Screen recording hands graphics-card textures between Direct3D and Windows' video encoder. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Keep the exe where earlier builds put it, so "Start with Windows" keeps pointing at the current build. -->
+    <OutputPath>bin\$(Configuration)\net10.0-windows\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>WinSpace</RootNamespace>
+    <AssemblyName>WinSpace</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>1.0.0</Version>
+    <Product>WinSpace</Product>
+    <Company>WinSpace</Company>
+    <Description>WinSpace: quick bar, panel, screenshots, recording, search and spelling for Windows</Description>
+    <Copyright>© 2026 WinSpace</Copyright>
+    <ApplicationIcon>Assets\WinSpace.ico</ApplicationIcon>
+    <!-- WFO0003 is about WinForms DPI setup; this is a WPF app, which needs the manifest setting. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+  </PropertyGroup>
+
+  <!-- Release: runs on the .NET 10 Desktop Runtime installed on the PC (the installer checks), precompiled for a fast start. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>false</SelfContained>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Configuration)' == 'Release'">
+    <!-- Huge and used only for recording and clipboard: precompiling it doubles its size for no start-up gain. -->
+    <PublishReadyToRunExclude Include="Microsoft.Windows.SDK.NET.dll" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Harper offline grammar checker (Apache 2.0), official Windows build v3.4.0. -->
+    <None Include="Tools\harper-ls.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('Tools\harper-ls.exe')" />
+    <Resource Include="Assets\icon-128.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Direct3D 11 for cropping recorded frames on the graphics card (MIT). -->
+    <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\WinSpace.Core\WinSpace.Core.csproj" />
+  </ItemGroup>
+
+</Project>

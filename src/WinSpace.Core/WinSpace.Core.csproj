@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>WinSpace.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Data\frequency_dictionary_en_82_765.txt" LogicalName="WinSpace.Data.frequency_dictionary_en.txt" />
+    <EmbeddedResource Include="Data\common_misspellings.txt" LogicalName="WinSpace.Data.common_misspellings.txt" />
+  </ItemGroup>
+
+</Project>

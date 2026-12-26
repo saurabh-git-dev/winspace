@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/WinSpace.App/WinSpace.App.csproj" />
+    <Project Path="src/WinSpace.Core/WinSpace.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/WinSpace.Tests/WinSpace.Tests.csproj" />
+  </Folder>
+</Solution>
