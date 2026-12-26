@@ -1,6 +1,4 @@
-# WinSpace
-
-<img src="docs/icon-128.png" width="64" align="right" alt="">
+<h1>WinSpace <img src="docs/icon-128.png" width="44" align="right" alt="WinSpace logo"></h1>
 
 **A fast launcher and toolbox for Windows.** Double-tap `Ctrl` for a quick bar over any app; open the panel for everything else.
 
@@ -8,7 +6,7 @@
 - **Search the whole PC**: apps, folders and files, ranked by what you pick; wildcards like `*.pdf` or `report*2024`; its own fast index of your other drives.
 - **Screenshots around the cursor**: one key, no waiting; a small editor to mark them up.
 - **Screen recording**: an area (even across displays, movable while recording), a window, a display or all of them; pause, microphone and PC sound; MP4 with Windows' own encoders.
-- **Spelling and grammar anywhere you type**: hover a word for fixes, a badge on text boxes, offline grammar with Harper. Password fields are never touched.
+- **Spelling and grammar anywhere you type**: hover a word for fixes, a badge on text boxes, offline grammar with [Harper](https://github.com/Automattic/harper). Password fields are never touched.
 - **World clocks, CPU / memory / GPU, lock button**, and an Appearance page to size and place it all your way.
 
 Everything runs locally: no account, no cloud, no telemetry.
