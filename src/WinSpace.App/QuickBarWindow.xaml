@@ -1,0 +1,232 @@
+<Window x:Class="WinSpace.QuickBarWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="WinSpace quick bar" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" SizeToContent="WidthAndHeight"
+        FontFamily="{StaticResource UiFont}" Foreground="{StaticResource TextBrush}">
+  <Window.Resources>
+    <Style x:Key="MenuSearch" TargetType="TextBox">
+      <Setter Property="Foreground" Value="{StaticResource TextBrush}"/>
+      <Setter Property="CaretBrush" Value="{StaticResource TextBrush}"/>
+      <Setter Property="SelectionBrush" Value="{StaticResource AccentBrush}"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="TextBox">
+            <Border Background="#14FFFFFF" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1" CornerRadius="8" Padding="32,5,10,5">
+              <ScrollViewer x:Name="PART_ContentHost"/>
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="MenuItem" TargetType="ListBoxItem">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ListBoxItem">
+            <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Padding="8,4">
+              <ContentPresenter TextElement.Foreground="{StaticResource TextBrush}"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverBrush}"/>
+              </Trigger>
+              <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="#304CC2FF"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- A quick bar button that opens a menu: icon plus a small chevron. -->
+    <Style x:Key="MenuButton" TargetType="ToggleButton">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Width" Value="40"/>
+      <Setter Property="Height" Value="40"/>
+      <Setter Property="Margin" Value="1"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ToggleButton">
+            <Border x:Name="Bd" Background="Transparent" CornerRadius="8">
+              <Grid>
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <TextBlock Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="7" Foreground="{StaticResource SubtleTextBrush}"
+                           HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,7,7"/>
+              </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="{StaticResource HoverBrush}"/>
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Bd" Property="Background" Value="#304CC2FF"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+
+  <Border x:Name="Root" Margin="14" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource StrokeBrush}"
+          BorderThickness="1" CornerRadius="16" Padding="6" Effect="{StaticResource PanelShadow}">
+    <StackPanel>
+      <StackPanel x:Name="BarRow" Orientation="Horizontal" HorizontalAlignment="Left">
+        <!-- Drag handle: move the bar (the spot is kept when it's pinned). -->
+        <Border x:Name="Grip" Width="18" Height="40" Margin="0,1,2,1" Background="Transparent" CornerRadius="6" Cursor="SizeAll"
+                ToolTip="Drag to move" MouseLeftButtonDown="Grip_MouseDown">
+          <TextBlock Text="&#xE784;" Style="{StaticResource IconText}" FontSize="14" Foreground="{StaticResource SubtleTextBrush}"
+                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+        <StackPanel x:Name="MenuButtons" Orientation="Horizontal"
+                    Visibility="{Binding ShowQuickMenus, Converter={StaticResource BoolToVis}}">
+          <ToggleButton x:Name="ProjectsButton" Style="{StaticResource MenuButton}" Click="Projects_Click"
+                        ToolTip="Projects and folders (P)">
+            <Grid Width="24" Height="22">
+              <TextBlock Text="&#xE8B7;" Style="{StaticResource IconText}" FontSize="18" Foreground="#FFFFD35C"/>
+              <TextBlock Text="&#xE943;" Style="{StaticResource IconText}" FontSize="9" Foreground="#FF4CC2FF" FontWeight="Bold"
+                         HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,3,0,0"/>
+            </Grid>
+          </ToggleButton>
+          <Rectangle Width="1" Fill="{StaticResource StrokeBrush}" Margin="6,10"/>
+        </StackPanel>
+        <ItemsControl ItemsSource="{Binding QuickItems}" ItemTemplate="{StaticResource QuickTileTemplate}"
+                      ItemsPanel="{StaticResource HorizontalPanel}" Focusable="False"/>
+        <Rectangle Width="1" Fill="{StaticResource StrokeBrush}" Margin="6,10"/>
+        <ItemsControl ItemsSource="{Binding QuickTools}" ItemTemplate="{StaticResource QuickTileTemplate}"
+                      ItemsPanel="{StaticResource HorizontalPanel}" Focusable="False"/>
+        <ItemsControl ItemsSource="{Binding QuickClocks}" ItemsPanel="{StaticResource HorizontalPanel}" Focusable="False"
+                      VerticalAlignment="Center" Margin="6,0,4,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <StackPanel VerticalAlignment="Center" Margin="4,0" ToolTip="{Binding Label}">
+                <TextBlock Text="{Binding Time}" FontSize="15" FontWeight="SemiBold" FontFamily="{StaticResource ClockFont}" HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding Label}" FontSize="11" Foreground="{StaticResource SubtleTextBrush}" Margin="0,-2,0,0"
+                           HorizontalAlignment="Center" MaxWidth="70" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ToggleButton Style="{StaticResource PinButton}" IsChecked="{Binding QuickBarPinned, Mode=TwoWay}"
+                      ToolTip="Pin: keep the bar on screen and on top"/>
+        <Button Style="{StaticResource FlatButton}" Width="40" Height="40" Margin="1" Click="Expand_Click"
+                ToolTip="Show everything (do the quick bar keys again)" Background="{StaticResource CardBrush}">
+          <TextBlock Text="&#xF0E2;" Style="{StaticResource IconText}" FontSize="18" Foreground="{StaticResource AccentBrush}"/>
+        </Button>
+      </StackPanel>
+
+      <!-- The open menu: type to filter, arrows to move, Enter to open. -->
+      <!-- Width is fixed to the bar's (set in code), so long paths are trimmed instead of widening the window. -->
+      <Border x:Name="MenuPanel" Visibility="Collapsed" Margin="2,6,2,2" HorizontalAlignment="Left">
+        <!-- Order flips when the menu opens above the bar, so the search box is always next to the bar. -->
+        <StackPanel x:Name="MenuStack">
+          <Grid x:Name="MenuSearchBox">
+            <TextBox x:Name="MenuSearch" Style="{StaticResource MenuSearch}" TextChanged="MenuSearch_TextChanged" PreviewKeyDown="MenuSearch_KeyDown"/>
+            <TextBlock Text="&#xE721;" Style="{StaticResource IconText}" FontSize="13" HorizontalAlignment="Left" Margin="11,0,0,0"
+                       Foreground="{StaticResource SubtleTextBrush}" IsHitTestVisible="False"/>
+            <TextBlock x:Name="MenuHint" Text="Search apps, folders and files" FontSize="13" Foreground="{StaticResource SubtleTextBrush}" Margin="33,0,0,0"
+                       VerticalAlignment="Center" IsHitTestVisible="False"/>
+            <TextBlock x:Name="MenuCount" FontSize="11" Foreground="{StaticResource SubtleTextBrush}" HorizontalAlignment="Right"
+                       VerticalAlignment="Center" Margin="0,0,10,0" IsHitTestVisible="False"/>
+            <TextBlock x:Name="MenuTitle" Visibility="Collapsed"/>
+          </Grid>
+          <!-- Fixed height while open (set in code), so the menu never jumps as results change. -->
+          <Grid x:Name="MenuListArea" Margin="0,2,0,0">
+          <ListBox x:Name="MenuList" Background="Transparent" BorderThickness="0"
+                   Foreground="{StaticResource TextBrush}"
+                   ItemContainerStyle="{StaticResource MenuItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                   PreviewMouseLeftButtonUp="MenuList_Click" Focusable="False">
+            <ListBox.GroupStyle>
+              <GroupStyle>
+                <GroupStyle.HeaderTemplate>
+                  <DataTemplate>
+                    <DockPanel Margin="8,6,8,1">
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding ItemCount}" FontSize="11" Foreground="{StaticResource SubtleTextBrush}"/>
+                      <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource SubtleTextBrush}"/>
+                    </DockPanel>
+                  </DataTemplate>
+                </GroupStyle.HeaderTemplate>
+              </GroupStyle>
+            </ListBox.GroupStyle>
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <!-- One line per entry: icon, name, path (faded, trimmed), group tag. -->
+                <Grid ToolTip="{Binding Path}" Opacity="{Binding Opacity}">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto" MaxWidth="170"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <Grid Width="16" Height="16" Margin="0,0,9,0" VerticalAlignment="Center">
+                    <Image Source="{Binding Icon}" Width="16" Height="16" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <TextBlock Text="{Binding Glyph}" Style="{StaticResource IconText}" FontSize="13" Foreground="{Binding GlyphBrush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Visibility="{Binding ShowGlyph, Converter={StaticResource BoolToVis}}"/>
+                  </Grid>
+                  <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                  <TextBlock Grid.Column="2" Text="{Binding Path}" FontSize="11" Foreground="{StaticResource SubtleTextBrush}" Opacity="0.8"
+                             TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="10,1,0,0"/>
+                  <TextBlock Grid.Column="3" Text="{Binding Group}" FontSize="10" Foreground="{StaticResource SubtleTextBrush}"
+                             VerticalAlignment="Center" Margin="8,1,0,0"/>
+                  <!-- Git: files to commit (or ↑n to push), same violet as the panel's mark. -->
+                  <Border Grid.Column="4" CornerRadius="8" Height="18" Padding="4,0,6,0" Margin="8,0,0,0"
+                          VerticalAlignment="Center" ToolTip="{Binding GitTooltip}"
+                          Visibility="{Binding IsGitRepo, Converter={StaticResource BoolToVis}}">
+                    <Border.Style>
+                      <Style TargetType="Border">
+                        <Setter Property="Background" Value="#14FFFFFF"/>
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding GitNeedsAttention}" Value="True">
+                            <Setter Property="Background" Value="#2EA78BFA"/>
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Border.Style>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                      <ContentPresenter ContentTemplate="{StaticResource GitIcon}" VerticalAlignment="Center"/>
+                      <TextBlock Text="{Binding GitBranch}" FontSize="10" Foreground="{StaticResource SubtleTextBrush}" Margin="4,0,0,0"
+                                 VerticalAlignment="Center" MaxWidth="80" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Text="{Binding GitText}" FontSize="10" FontWeight="SemiBold" Foreground="#FFD4C8FF" Margin="5,0,0,0"
+                                 VerticalAlignment="Center" Visibility="{Binding HasGitText, Converter={StaticResource BoolToVis}}"/>
+                    </StackPanel>
+                  </Border>
+                  <!-- Star: empty = not saved, yellow = saved folder, blue = code project. Each click moves one step. -->
+                  <Button Grid.Column="5" Click="Star_Click" Focusable="False" Cursor="Hand" Margin="6,-4,-4,-4"
+                          Width="26" Height="24" ToolTip="{Binding StarTooltip}"
+                          Visibility="{Binding HasStar, Converter={StaticResource BoolToVis}}">
+                    <Button.Template>
+                      <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" Background="Transparent" CornerRadius="6">
+                          <TextBlock Text="{Binding StarGlyph}" Style="{StaticResource IconText}" FontSize="13"
+                                     Foreground="{Binding StarBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                          <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bg" Property="Background" Value="#1FFFFFFF"/>
+                          </Trigger>
+                        </ControlTemplate.Triggers>
+                      </ControlTemplate>
+                    </Button.Template>
+                  </Button>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock x:Name="MenuEmpty" Text="Nothing matches" FontSize="12" Foreground="{StaticResource SubtleTextBrush}"
+                     HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" IsHitTestVisible="False"/>
+          </Grid>
+          <TextBlock x:Name="MenuFooter" Text="↑↓ move · Enter open · Esc close" FontSize="10" Foreground="{StaticResource SubtleTextBrush}" Margin="8,4,0,0" Opacity="0.8"/>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </Border>
+</Window>
