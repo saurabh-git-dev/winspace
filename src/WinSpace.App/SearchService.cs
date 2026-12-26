@@ -113,7 +113,7 @@ internal sealed class SearchService : IDisposable
                     Log.Error(ex);
                     found = Array.Empty<SearchItem>();
                 }
-                _ = _ui.BeginInvoke(() =>
+                _ = _ui.BeginInvoke(DispatcherPriority.Background, () =>
                 {
                     if (!_session.Add(gen, SearchSource.Local, found)) return;
                     show(Arrange(query), _session.Pending.Count > 0);
@@ -127,7 +127,7 @@ internal sealed class SearchService : IDisposable
             await Task.Delay(IndexDelayMs);
             if (gen != _session.Generation) return; // you kept typing
             var found = QueryIndex(query, gen);
-            _ = _ui.BeginInvoke(() =>
+            _ = _ui.BeginInvoke(DispatcherPriority.Background, () =>
             {
                 if (!_session.Add(gen, SearchSource.Index, found)) return;
                 show(Arrange(query), _session.Pending.Count > 0);

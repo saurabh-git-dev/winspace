@@ -141,6 +141,8 @@
           <ListBox x:Name="MenuList" Background="Transparent" BorderThickness="0"
                    Foreground="{StaticResource TextBrush}"
                    ItemContainerStyle="{StaticResource MenuItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                   VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True"
+                   VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
                    PreviewMouseLeftButtonUp="MenuList_Click" Focusable="False">
             <ListBox.GroupStyle>
               <GroupStyle>

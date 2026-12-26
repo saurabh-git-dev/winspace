@@ -63,6 +63,26 @@ public partial class App : Application
             return;
         }
 
+        var typingTest = Array.IndexOf(e.Args, "--typing-test");
+        if (typingTest >= 0 && typingTest + 1 < e.Args.Length)
+        {
+            // Self-check of search while typing: WinSpace.exe --typing-test report [ms between keys]
+            try
+            {
+                Controller = new AppController();
+                Controller.TypingTest(e.Args[typingTest + 1], typingTest + 2 < e.Args.Length ? int.Parse(e.Args[typingTest + 2]) : 90);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex);
+            }
+            finally
+            {
+                Shutdown();
+            }
+            return;
+        }
+
         if (Array.IndexOf(e.Args, "--usage-test") >= 0)
         {
             // Self-check of the CPU | Memory | GPU meters: two readings a second apart, logged.

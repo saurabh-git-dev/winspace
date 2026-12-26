@@ -10,7 +10,8 @@ namespace WinSpace;
 
 /// <summary>
 /// The icon Windows shows for anything with a shell name: a file, a folder, or a Start-menu app
-/// ("shell:AppsFolder\…", Store apps included). Cached; call on the UI thread.
+/// ("shell:AppsFolder\…", Store apps included). Cached. Works on any STA thread (the images are frozen);
+/// search rows load theirs through <see cref="IconLoader"/> so typing never waits.
 /// </summary>
 internal static class ShellIcon
 {
@@ -39,15 +40,26 @@ internal static class ShellIcon
     /// <summary>Icon for a shell parsing name; for plain files, one cached per file type (except programs and shortcuts).</summary>
     public static ImageSource? For(string parsingName, bool isFile = false)
     {
-        var key = parsingName;
-        if (isFile)
-        {
-            var ext = System.IO.Path.GetExtension(parsingName);
-            if (ext.Length > 0 && !ext.Equals(".exe", StringComparison.OrdinalIgnoreCase) && !ext.Equals(".lnk", StringComparison.OrdinalIgnoreCase)
-                && !ext.Equals(".ico", StringComparison.OrdinalIgnoreCase) && !ext.Equals(".url", StringComparison.OrdinalIgnoreCase))
-                key = "ext:" + ext;
-        }
-        return Cache.GetOrAdd(key, _ => Load(parsingName));
+        var key = KeyFor(parsingName, isFile);
+        if (Cache.TryGetValue(key, out var icon)) return icon;
+        icon = Load(parsingName);
+        // Only real icons are kept: a miss (Windows still loading a handler, a drive waking up) is tried again next time.
+        if (icon is not null) Cache[key] = icon;
+        return icon;
+    }
+
+    /// <summary>The icon if it's loaded already (no Windows call), else false.</summary>
+    public static bool TryCached(string parsingName, bool isFile, out ImageSource? icon) =>
+        Cache.TryGetValue(KeyFor(parsingName, isFile), out icon);
+
+    private static string KeyFor(string parsingName, bool isFile)
+    {
+        if (!isFile) return parsingName;
+        var ext = System.IO.Path.GetExtension(parsingName);
+        return ext.Length > 0 && !ext.Equals(".exe", StringComparison.OrdinalIgnoreCase) && !ext.Equals(".lnk", StringComparison.OrdinalIgnoreCase)
+               && !ext.Equals(".ico", StringComparison.OrdinalIgnoreCase) && !ext.Equals(".url", StringComparison.OrdinalIgnoreCase)
+            ? "ext:" + ext
+            : parsingName;
     }
 
     /// <summary>

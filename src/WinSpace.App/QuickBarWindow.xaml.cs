@@ -207,7 +207,23 @@ public partial class QuickBarWindow : Window
         }
     }
 
+    /// <summary>For the typing self-test: time spent in each search update (ranking and building rows).</summary>
+    internal static readonly List<double> FilterTimes = new();
+
     private void Filter()
+    {
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            FilterNow();
+        }
+        finally
+        {
+            if (FilterTimes.Count < 1000) FilterTimes.Add(sw.Elapsed.TotalMilliseconds);
+        }
+    }
+
+    private void FilterNow()
     {
         var query = MenuSearch.Text;
         MenuHint.Visibility = query.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -224,10 +240,12 @@ public partial class QuickBarWindow : Window
         _controller.Search.Search(query, (rows, pending) =>
         {
             if (MenuSearch.Text != query) return; // you've typed on since
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             var tiles = rows.Select(r => _controller.TileForResult(r.Result.Item, r.Section)).ToList();
             ShowRows(tiles, pending);
             MenuCount.Text = pending ? "searching…" : $"{tiles.Count}";
             _controller.LoadIconsLater(tiles);
+            if (FilterTimes.Count < 1000) FilterTimes.Add(sw.Elapsed.TotalMilliseconds);
         });
     }
 
@@ -245,10 +263,31 @@ public partial class QuickBarWindow : Window
         MenuEmpty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void MenuSearch_TextChanged(object sender, TextChangedEventArgs e) => Filter();
+    private bool _filterQueued;
+
+    /// <summary>
+    /// Searches once the keys already pressed are in: a fast burst of typing runs one search for the last text,
+    /// not one per key, and the letters always show first.
+    /// </summary>
+    private void MenuSearch_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_filterQueued) return;
+        _filterQueued = true;
+        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () =>
+        {
+            if (!_filterQueued) return; // a key (Enter, arrows) ran it already
+            _filterQueued = false;
+            Filter();
+        });
+    }
 
     private void MenuSearch_KeyDown(object sender, KeyEventArgs e)
     {
+        if (_filterQueued && e.Key is Key.Enter or Key.Up or Key.Down or Key.Tab)
+        {
+            _filterQueued = false; // the queued search then sees nothing to do
+            Filter();
+        }
         var count = MenuList.Items.Count;
         switch (e.Key)
         {

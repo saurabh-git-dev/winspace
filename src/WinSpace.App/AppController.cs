@@ -511,15 +511,19 @@ public sealed class AppController : Observable, IDisposable
     public void LoadIconsLater(IEnumerable<TileViewModel> tiles)
     {
         var pending = tiles.Where(t => t.Icon is null && t.Search is { Source: not SearchSource.Saved }).ToList();
-        if (pending.Count == 0) return;
-        System.Windows.Application.Current.Dispatcher.BeginInvoke(DispatcherPriority.Background, () =>
+        var batch = IconLoader.NewBatch();
+        foreach (var t in pending)
         {
-            foreach (var t in pending)
+            var s = t.Search!;
+            var (name, isFile) = s.Kind == SearchKind.App ? (s.Target ?? s.Path, false) : (s.Path, s.Kind == SearchKind.File);
+            if (ShellIcon.TryCached(name, isFile, out var cached))
             {
-                var s = t.Search!;
-                t.Icon = s.Kind == SearchKind.App ? ShellIcon.For(s.Target ?? s.Path) : ShellIcon.For(s.Path, isFile: s.Kind == SearchKind.File);
+                t.Icon = cached; // seen before: no wait at all
+                continue;
             }
-        });
+            var tile = t;
+            IconLoader.Add(batch, () => ShellIcon.For(name, isFile), icon => tile.Icon = icon);
+        }
     }
 
     private void OpenSearchResult(SearchItem item)
@@ -1600,6 +1604,58 @@ public sealed class AppController : Observable, IDisposable
         _tray.BalloonTipTitle = title;
         _tray.BalloonTipText = string.IsNullOrWhiteSpace(text) ? " " : text;
         _tray.ShowBalloonTip(2500);
+    }
+
+    // ---------------------------------------------------------------- typing self-test
+
+    /// <summary>
+    /// Types <paramref name="text"/> into the quick bar's search, one key every <paramref name="gapMs"/> ms, with your real
+    /// settings and search sources, and logs how long the window was busy (keys waiting, longest frame gap). Logs no text.
+    /// </summary>
+    public void TypingTest(string text, int gapMs)
+    {
+        LoadConfig();
+        var history = Path.Combine(Path.GetTempPath(), "winspace-typing-history.json");
+        File.Copy(Path.Combine(ConfigStore.DefaultDirectory, "search-history.json"), history, true);
+        _search = new SearchService(Dispatcher.CurrentDispatcher, () => Config, SavedSearchItems, history);
+        _search.LoadNow();
+        var quick = new QuickBarWindow(this) { Left = 200, Top = 200 };
+        quick.Show();
+        quick.OpenMenu(quick.ProjectsButton, "Projects & folders", MenuEntries);
+        PumpFor(1500, () => false); // icons, first layout
+
+        var gaps = new List<double>();
+        var last = Stopwatch.StartNew();
+        EventHandler onFrame = (_, _) => { gaps.Add(last.Elapsed.TotalMilliseconds); last.Restart(); };
+
+        foreach (var round in new[] { "warm", "measured" })
+        {
+            quick.MenuSearch.Text = "";
+            PumpFor(800, () => false);
+            gaps.Clear();
+            QuickBarWindow.FilterTimes.Clear();
+            var late = new List<double>();
+            var handler = new List<double>();
+            System.Windows.Media.CompositionTarget.Rendering += onFrame;
+            last.Restart();
+            var clock = Stopwatch.StartNew();
+            for (var i = 0; i < text.Length; i++)
+            {
+                // A key is due every gapMs: how late it gets handled is how long you'd wait to see it.
+                var due = (i + 1) * gapMs;
+                PumpFor(Math.Max(0, due - (int)clock.ElapsedMilliseconds), () => false);
+                late.Add(Math.Max(0, clock.ElapsedMilliseconds - due));
+                var sw = Stopwatch.StartNew();
+                quick.MenuSearch.Text += text[i];
+                handler.Add(sw.Elapsed.TotalMilliseconds);
+            }
+            PumpFor(2000, () => false); // let slower results and icons land
+            System.Windows.Media.CompositionTarget.Rendering -= onFrame;
+            static string S(List<double> v) => v.Count == 0 ? "-" : $"avg {v.Average():0} ms, max {v.Max():0} ms";
+            Log.Info($"typing test ({round}, {text.Length} keys, every {gapMs} ms): key handler {S(handler)}; key late {S(late)}; search updates {QuickBarWindow.FilterTimes.Count}: {S(QuickBarWindow.FilterTimes)}; " +
+                     $"frame gaps over 50 ms: {gaps.Count(g => g > 50)}, longest {(gaps.Count > 0 ? gaps.Max() : 0):0} ms");
+        }
+        quick.Close();
     }
 
     // ---------------------------------------------------------------- snapshot mode (for checking the look)
