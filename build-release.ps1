@@ -54,7 +54,7 @@ if (-not $fileVersion.StartsWith($Version)) { throw "WinSpace.exe says $fileVers
 Step 'Portable zip'
 $zip = Join-Path $artifacts "WinSpace-$Version-portable.zip"
 Remove-Item $zip -ErrorAction SilentlyContinue
-Copy-Item (Join-Path $root 'README.md'), (Join-Path $root 'THIRD-PARTY-NOTICES.md') $publish
+Copy-Item (Join-Path $root 'README.md'), (Join-Path $root 'THIRD-PARTY-NOTICES.md'), (Join-Path $root 'LICENSE') $publish
 Compress-Archive -Path (Join-Path $publish '*') -DestinationPath $zip -CompressionLevel Optimal
 
 Step 'Installer'

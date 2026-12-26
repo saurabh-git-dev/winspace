@@ -22,7 +22,7 @@
     <Product>WinSpace</Product>
     <Company>WinSpace</Company>
     <Description>WinSpace: quick bar, panel, screenshots, recording, search and spelling for Windows</Description>
-    <Copyright>© 2026 WinSpace</Copyright>
+    <Copyright>© 2026 Saurabh · MIT License</Copyright>
     <ApplicationIcon>Assets\WinSpace.ico</ApplicationIcon>
     <!-- WFO0003 is about WinForms DPI setup; this is a WPF app, which needs the manifest setting. -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>

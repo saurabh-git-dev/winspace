@@ -120,3 +120,7 @@ Runs the tests, publishes a build for the .NET 10 Desktop Runtime (setup checks 
 - `WinSpace-<version>-portable.zip`: the same files, run `WinSpace.exe` from anywhere.
 
 The installer is about 20 MB. Needs the .NET 10 SDK and [Inno Setup 6](https://jrsoftware.org/isinfo.php). The version comes from `src\WinSpace.App\WinSpace.App.csproj` (or `-Version 1.2.0`).
+
+## License
+
+[MIT](LICENSE). Bundled third-party parts keep their own licences (Harper: Apache 2.0; word lists: MIT and CC BY-SA 4.0); see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
