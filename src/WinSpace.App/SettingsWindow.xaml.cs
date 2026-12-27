@@ -40,6 +40,7 @@ public partial class SettingsWindow : Window
         _c = ConfigCopy.Clone(_opened);
         _autostart = host.IsAutostartOn();
         InitializeComponent();
+        Backdrop.Attach(this, BackdropKind.Mica, () => _opened.Appearance, captionButtons: true);
 
         _sections = new Dictionary<string, Func<FrameworkElement>>
         {
@@ -65,10 +66,6 @@ public partial class SettingsWindow : Window
         }
         Show(_current);
 
-        TitleBar.MouseLeftButtonDown += (_, e) =>
-        {
-            if (e.ButtonState == MouseButtonState.Pressed) DragMove();
-        };
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape && Keyboard.FocusedElement is not TextBox { IsReadOnly: true }) Close();
@@ -360,7 +357,7 @@ public partial class SettingsWindow : Window
 
         dialog.Content = new Border
         {
-            Margin = new Thickness(12), CornerRadius = new CornerRadius(12), Background = new SolidColorBrush(Color.FromRgb(0x1C, 0x1C, 0x20)),
+            Margin = new Thickness(12), CornerRadius = new CornerRadius(12), Background = (Brush)FindResource("SurfaceBrush"),
             BorderBrush = (Brush)FindResource("StrokeBrush"), BorderThickness = new Thickness(1), Effect = (System.Windows.Media.Effects.Effect)FindResource("PanelShadow"),
             Child = layout,
         };
@@ -513,6 +510,16 @@ public partial class SettingsWindow : Window
     {
         var a = _c.Appearance;
         return Page("Appearance", "Where the quick bar opens, and the size and look of the bar and panel.",
+            Section("Look", "Like Windows 11: its materials, light or dark mode and your accent colour."),
+            Card(
+                Row("Quick bar", "Dark stands out over any window. Auto follows Windows' app mode.",
+                    Choice(Modes, a.QuickBarTheme.ToString(), v => a.QuickBarTheme = Enum.Parse<ColorMode>(v))),
+                Row("Panel", "Also Settings and WinSpace's pop-ups. Auto follows Windows' app mode.",
+                    Choice(Modes, a.PanelTheme.ToString(), v => a.PanelTheme = Enum.Parse<ColorMode>(v))),
+                Row("Transparency", "Mica on the panel and settings, acrylic on the quick bar. Off: solid windows.",
+                    Switch(a.Transparency, v => a.Transparency = v)),
+                Row("Corners", "Drawn by Windows, like its own windows.",
+                    Choice(new[] { ("8", "Round"), ("4", "Small"), ("0", "Square") }, a.CornerStyle() switch { WindowCorners.Square => "0", WindowCorners.Small => "4", _ => "8" }, v => a.CornerRadius = int.Parse(v)))),
             Section("Quick bar", "The bar you open with the quick bar keys."),
             Card(
                 Row("Opens at", "Free: near the mouse, or where you dragged it when pinned. The others centre it on the display under the mouse.",
@@ -529,12 +536,8 @@ public partial class SettingsWindow : Window
                     Horizontal(Number(a.PanelWidth, v => a.PanelWidth = v, AppearanceConfig.MinPanelWidth, AppearanceConfig.MaxPanelWidth), Label("px"))),
                 Row("Size", "Text and icons inside the panel.",
                     Horizontal(Number(a.PanelScale, v => a.PanelScale = v, AppearanceConfig.MinScale, AppearanceConfig.MaxScale), Label("%")))),
-            Section("Both", "The quick bar and the panel."),
+            Section("Reset", "Back to how WinSpace came."),
             Card(
-                Row("Background", $"Lower lets what's behind show through ({AppearanceConfig.MinOpacity}–100%).",
-                    Horizontal(Number(a.Opacity, v => a.Opacity = v, AppearanceConfig.MinOpacity, AppearanceConfig.MaxOpacity), Label("%"))),
-                Row("Rounded corners", "0 is square. Normal is 16.",
-                    Choice(new[] { ("0", "Square"), ("8", "Slight"), ("16", "Normal"), ("24", "Round") }, a.CornerRadius.ToString(), v => a.CornerRadius = int.Parse(v))),
                 Row("Back to normal", "Puts every setting on this page back.", Pill("Reset", () =>
                 {
                     _c.Appearance = new AppearanceConfig();
@@ -824,13 +827,14 @@ public partial class SettingsWindow : Window
         ItemKind.Url => Glyphs.Link,
         _ => terminal ? Glyphs.Terminal : Glyphs.App,
     };
+    private static readonly (string, string)[] Modes = { ("Auto", "Auto"), ("Dark", "Dark"), ("Light", "Light") };
 
     private static Brush KindBrush(ItemKind kind) => kind switch
     {
-        ItemKind.Project => new SolidColorBrush(Color.FromRgb(0x4C, 0xC2, 0xFF)),
-        ItemKind.Folder => new SolidColorBrush(Color.FromRgb(0xFF, 0xD3, 0x5C)),
-        ItemKind.Url => new SolidColorBrush(Color.FromRgb(0x9E, 0xE6, 0x9B)),
-        _ => new SolidColorBrush(Color.FromRgb(0xC9, 0xA8, 0xFF)),
+        ItemKind.Project => Theme.Brush("ProjectGlyphBrush"),
+        ItemKind.Folder => Theme.Brush("FolderGlyphBrush"),
+        ItemKind.Url => Theme.Brush("LinkGlyphBrush"),
+        _ => Theme.Brush("AppGlyphBrush"),
     };
 
     private TextBlock KindGlyphText(ItemKind kind, double size, bool terminal = false) => new()

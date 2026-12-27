@@ -17,11 +17,49 @@ public partial class QuickBarWindow : Window
     private IReadOnlyList<TileViewModel> _menuSource = Array.Empty<TileViewModel>();
     private ToggleButton? _openMenu;
 
+    /// <summary>
+    /// Left out of screen recordings (while you record). Windows is only told while the bar is on screen: changing it on
+    /// a hidden bar left its empty background drawn on screen, with nothing in it and nothing to click.
+    /// </summary>
+    public bool KeepOutOfCaptures
+    {
+        get => _keepOut;
+        set
+        {
+            _keepOut = value;
+            if (IsVisible) SetCaptureAffinity(value);
+        }
+    }
+
+    private bool _keepOut;
+
+    private void SetCaptureAffinity(bool keepOut)
+    {
+        try
+        {
+            var hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd != IntPtr.Zero) Native.SetWindowDisplayAffinity(hwnd, keepOut ? Native.WDA_EXCLUDEFROMCAPTURE : Native.WDA_NONE);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex);
+        }
+    }
+
+    /// <summary>Hides the bar, first handing Windows back its normal capture setting while the bar is still on screen.</summary>
+    public new void Hide()
+    {
+        if (_keepOut && IsVisible) SetCaptureAffinity(false);
+        base.Hide();
+    }
+
     public QuickBarWindow(AppController controller)
     {
         _controller = controller;
         DataContext = controller;
+        IsVisibleChanged += (_, e) => { if (e.NewValue is true && _keepOut) SetCaptureAffinity(true); };
         InitializeComponent();
+        Backdrop.Attach(this, BackdropKind.Acrylic, () => _look);
         Deactivated += (_, _) =>
         {
             CloseMenu();
@@ -34,6 +72,8 @@ public partial class QuickBarWindow : Window
         PreviewKeyDown += OnKey;
         // The menu is exactly as wide as the bar (at least 420): results never change the window's width.
         BarRow.SizeChanged += (_, _) => MenuPanel.Width = Math.Max(BarRow.ActualWidth - 4, 420);
+        // The window is exactly the bar (and menu): Windows draws the frame around it.
+        Root.SizeChanged += (_, _) => FitToBar();
     }
 
     /// <summary>The app to give focus back to when the bar is closed with Esc.</summary>
@@ -90,10 +130,15 @@ public partial class QuickBarWindow : Window
     }
 
     /// <summary>Size, see-through, corners and the drag handle, from Settings → Appearance.</summary>
+    private AppearanceConfig _look = new();
+
     public void ApplyAppearance(AppearanceConfig look)
     {
-        AppearanceStyle.Apply(Root, look.QuickBarScale, look);
+        _look = look;
+        AppearanceStyle.Apply(this, Root, look.QuickBarScale, look, BackdropKind.Acrylic);
         Grip.Visibility = look.QuickBarDraggable ? Visibility.Visible : Visibility.Collapsed;
+        UpdateLayout();
+        FitToBar();
     }
 
     private void Grip_MouseDown(object sender, MouseButtonEventArgs e)
@@ -183,6 +228,13 @@ public partial class QuickBarWindow : Window
         foreach (var e in order) MenuStack.Children.Add(e);
         MenuListArea.Margin = above ? new Thickness(0, 0, 0, 2) : new Thickness(0, 2, 0, 0);
         MenuFooter.Margin = above ? new Thickness(8, 0, 0, 4) : new Thickness(8, 4, 0, 0);
+    }
+
+    private void FitToBar()
+    {
+        var scale = Root.LayoutTransform is ScaleTransform s ? s.ScaleX : 1;
+        Width = Math.Ceiling(Root.ActualWidth * scale);
+        Height = Math.Ceiling(Root.ActualHeight * scale);
     }
 
     /// <summary>With the menu above the bar, keep the window's bottom edge fixed so the bar never moves.</summary>

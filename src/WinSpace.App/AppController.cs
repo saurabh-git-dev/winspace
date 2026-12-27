@@ -127,6 +127,9 @@ public sealed class AppController : Observable, IDisposable
     public void Start()
     {
         LoadConfig();
+        Theme.Apply(Config.Appearance);
+        // Tiles take their glyph colours from the theme: rebuild them when it changes.
+        Theme.Changed += BuildTiles;
         _quick = new QuickBarWindow(this);
         _panel = new PanelWindow(this);
         _quick.ApplyAppearance(Config.Appearance);
@@ -302,13 +305,13 @@ public sealed class AppController : Observable, IDisposable
             ItemKind.App => Glyphs.App,
             _ => Glyphs.Link,
         };
-        Brush glyphBrush = item.Kind switch
+        var glyphKey = item.Kind switch
         {
-            ItemKind.Project => new SolidColorBrush(Color.FromRgb(0x4C, 0xC2, 0xFF)),
-            ItemKind.Folder => new SolidColorBrush(Color.FromRgb(0xFF, 0xD3, 0x5C)),
-            _ => new SolidColorBrush(Color.FromRgb(0xE8, 0xE8, 0xEC)),
+            ItemKind.Project => "ProjectGlyphBrush",
+            ItemKind.Folder => "FolderGlyphBrush",
+            ItemKind.Url => "LinkGlyphBrush",
+            _ => "TextBrush",
         };
-        glyphBrush.Freeze();
 
         return new TileViewModel(item.Name, glyph, () => Launch(item))
         {
@@ -321,7 +324,7 @@ public sealed class AppController : Observable, IDisposable
             Group = string.IsNullOrWhiteSpace(item.Group) ? null : item.Group.Trim(),
             Section = item.Kind == ItemKind.Project ? "Projects" : item.Kind == ItemKind.Folder ? "Folders" : "",
             IsMissing = missing,
-            GlyphBrush = glyphBrush,
+            GlyphKey = glyphKey,
         };
     }
 
@@ -462,25 +465,23 @@ public sealed class AppController : Observable, IDisposable
             // From search, an app is wanted now: open it in front, even one the bar starts in the background.
             tile = new TileViewModel(saved.Name, saved.Glyph, saved.InvokeInFront)
             {
-                Icon = saved.Icon, Path = saved.Path, Group = saved.Group, Section = section, GlyphBrush = saved.GlyphBrush,
+                Icon = saved.Icon, Path = saved.Path, Group = saved.Group, Section = section, GlyphKey = saved.GlyphKey,
                 Search = item, Git = _gitWatcher?.Cached(saved.Path) ?? saved.Git, ToggleFavorite = toggle, Favorite = state,
             };
             return tile;
         }
-        var (glyph, color) = item.Kind switch
+        var (glyph, brushKey) = item.Kind switch
         {
-            SearchKind.App => (Glyphs.App, Color.FromRgb(0xC9, 0xA8, 0xFF)),
-            SearchKind.Folder => (Glyphs.Folder, Color.FromRgb(0xFF, 0xD3, 0x5C)),
-            SearchKind.Project => (Glyphs.Code, Color.FromRgb(0x4C, 0xC2, 0xFF)),
-            _ => (Glyphs.File, Color.FromRgb(0xE8, 0xE8, 0xEC)),
+            SearchKind.App => (Glyphs.App, "AppGlyphBrush"),
+            SearchKind.Folder => (Glyphs.Folder, "FolderGlyphBrush"),
+            SearchKind.Project => (Glyphs.Code, "ProjectGlyphBrush"),
+            _ => (Glyphs.File, "SubtleTextBrush"),
         };
-        var brush = new SolidColorBrush(color);
-        brush.Freeze();
         tile = new TileViewModel(item.Name, glyph, () => OpenSearchResult(item))
         {
             Path = item.Kind == SearchKind.App ? "App" : item.Path,
             Section = section,
-            GlyphBrush = brush,
+            GlyphKey = brushKey,
             Search = item,
             ToggleFavorite = toggle,
             Favorite = state,
@@ -1283,16 +1284,7 @@ public sealed class AppController : Observable, IDisposable
     /// </summary>
     private void HideQuickBarFromCapture(bool hide)
     {
-        if (_quick is null) return;
-        try
-        {
-            var hwnd = new System.Windows.Interop.WindowInteropHelper(_quick).EnsureHandle();
-            Native.SetWindowDisplayAffinity(hwnd, hide ? Native.WDA_EXCLUDEFROMCAPTURE : Native.WDA_NONE);
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex);
-        }
+        if (_quick is not null) _quick.KeepOutOfCaptures = hide;
     }
 
     public async void StopRecording(bool discard)
@@ -1510,6 +1502,7 @@ public sealed class AppController : Observable, IDisposable
         _panel?.SetTexts(
             PanelHint,
             "Add projects, folders, apps and clocks with the gear button");
+        Theme.Apply(Config.Appearance);
         _quick?.ApplyAppearance(Config.Appearance);
         _panel?.ApplyAppearance(Config.Appearance);
     }
@@ -1664,11 +1657,12 @@ public sealed class AppController : Observable, IDisposable
     /// Renders the windows to PNGs. By default with made-up demo settings (for docs/, safe to publish);
     /// <paramref name="real"/> uses your own settings, folders, git repos and search, for checking the look privately.
     /// </summary>
-    public void RenderSnapshots(string folder, bool real = false)
+    public void RenderSnapshots(string folder, bool real = false, bool light = false)
     {
         Directory.CreateDirectory(folder);
         _demo = !real;
         LoadConfig();
+        Theme.ApplyForSnapshot(dark: !light);
         // A throwaway history so snapshots never touch your real one.
         var history = Path.Combine(Path.GetTempPath(), real ? "winspace-snapshot-history.json" : "winspace-demo-history.json");
         if (!real) File.Delete(history);
@@ -1681,9 +1675,9 @@ public sealed class AppController : Observable, IDisposable
         panel.ShowUsage(new UsageSample(23, 13UL << 30, 32UL << 30, 71)); // fixed numbers: one of each colour
         _gitWatcher?.CheckNow(); // real git marks in --real pictures (demo ones are set already)
         var quickPng = Path.Combine(folder, "quickbar.png");
-        SnapshotRenderer.Render((FrameworkElement)quick.Content, double.PositiveInfinity, quickPng);
+        SnapshotRenderer.Render(quick.Root, double.PositiveInfinity, quickPng, framed: true);
         quick.OpenMenu(quick.ProjectsButton, "Projects & folders", MenuEntries);
-        SnapshotRenderer.Render((FrameworkElement)quick.Content, double.PositiveInfinity, Path.Combine(folder, "quickbar-menu.png"));
+        SnapshotRenderer.Render(quick.Root, double.PositiveInfinity, Path.Combine(folder, "quickbar-menu.png"), framed: true);
 
         // PC-wide search: time each stage, then picture the result.
         if (_search is not null && real)
@@ -1716,9 +1710,9 @@ public sealed class AppController : Observable, IDisposable
         {
             quick.TypeInMenu("rep");
             PumpFor(1500, () => false);
-            SnapshotRenderer.Render((FrameworkElement)quick.Content, double.PositiveInfinity, Path.Combine(folder, "quickbar-search.png"));
+            SnapshotRenderer.Render(quick.Root, double.PositiveInfinity, Path.Combine(folder, "quickbar-search.png"), framed: true);
             quick.PlaceMenuForSnapshot(true);
-            SnapshotRenderer.Render((FrameworkElement)quick.Content, double.PositiveInfinity, Path.Combine(folder, "quickbar-search-above.png"));
+            SnapshotRenderer.Render(quick.Root, double.PositiveInfinity, Path.Combine(folder, "quickbar-search-above.png"), framed: true);
             quick.PlaceMenuForSnapshot(false);
             quick.TypeInMenu("");
         }
@@ -1730,7 +1724,7 @@ public sealed class AppController : Observable, IDisposable
         if (sampleVideo is not null)
             Recent.Insert(0, MakeMediaRow(new MediaFile(sampleVideo, DateTime.UtcNow, true), DateTime.UtcNow));
         Raise(nameof(HasRecent));
-        SnapshotRenderer.Render((FrameworkElement)panel.Content, panel.Width, Path.Combine(folder, "panel.png"));
+        SnapshotRenderer.Render((FrameworkElement)panel.Content, panel.Width, Path.Combine(folder, "panel.png"), framed: true);
 
         {
             var choices = RecordChoices().Select(c => c with { Pick = () => { } }).ToList();
@@ -1774,7 +1768,7 @@ public sealed class AppController : Observable, IDisposable
                 var content = settings.RenderSection(section);
                 content.Width = settings.Width;
                 content.Height = settings.Height;
-                SnapshotRenderer.Render(content, settings.Width, Path.Combine(folder, file));
+                SnapshotRenderer.Render(content, settings.Width, Path.Combine(folder, file), framed: true);
             }
             var app = Config.Items.FirstOrDefault(i => i.Kind == ItemKind.App) ?? new LaunchItem { Kind = ItemKind.App, Name = "App" };
             SnapshotRenderer.Render(settings.ItemDialogForSnapshot(app, adding: false), double.PositiveInfinity, Path.Combine(folder, "settings-apps-edit.png"));

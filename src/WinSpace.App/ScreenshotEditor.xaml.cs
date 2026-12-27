@@ -34,6 +34,7 @@ public partial class ScreenshotEditor : Window
         _controller = controller;
         _path = path;
         InitializeComponent();
+        Backdrop.FollowTitleBar(this);
         Icon = TrayIconFactory.CreateImageSource();
         SetImage(ImageFiles.Load(path));
         PenTool.IsChecked = true;

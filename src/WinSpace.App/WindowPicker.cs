@@ -30,7 +30,7 @@ internal sealed class WindowPicker : Window
         IsHitTestVisible = false,
         Visibility = Visibility.Collapsed,
     };
-    private readonly TextBlock _titleText = new() { Foreground = Brushes.White, FontSize = 13, MaxWidth = 520, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _titleText = new() { Foreground = Theme.Brush("TextBrush"), FontSize = 13, MaxWidth = 520, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly Border _titleTag;
     private readonly Canvas _canvas = new();
     private readonly DispatcherTimer _follow = new() { Interval = TimeSpan.FromMilliseconds(60) };
@@ -53,7 +53,7 @@ internal sealed class WindowPicker : Window
 
         _titleTag = new Border
         {
-            Background = new SolidColorBrush(Color.FromArgb(0xF2, 0x1C, 0x1C, 0x20)),
+            Background = Theme.Brush("SurfaceBrush"),
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(10, 4, 10, 4),
             Child = _titleText,
@@ -65,7 +65,7 @@ internal sealed class WindowPicker : Window
             VerticalAlignment = VerticalAlignment.Bottom,
             HorizontalAlignment = HorizontalAlignment.Center,
             Margin = new Thickness(0, 0, 0, 40),
-            Background = new SolidColorBrush(Color.FromArgb(0xF2, 0x1C, 0x1C, 0x20)),
+            Background = Theme.Brush("SurfaceBrush"),
             BorderBrush = (Brush)Application.Current.FindResource("StrokeBrush"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10),
@@ -73,7 +73,7 @@ internal sealed class WindowPicker : Window
             IsHitTestVisible = false,
             Child = new TextBlock
             {
-                Foreground = new SolidColorBrush(Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF)),
+                Foreground = Theme.Brush("TextBrush"),
                 FontSize = 13,
                 Text = "Click a window to record just that window  ·  Esc to cancel",
             },

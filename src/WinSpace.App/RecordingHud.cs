@@ -19,7 +19,7 @@ internal sealed class RecordingHud : Window
 {
     private static readonly Brush Red = Frozen(Color.FromRgb(0xF0, 0x4E, 0x4E));
     private static readonly Brush Amber = Frozen(Color.FromRgb(0xFF, 0xB0, 0x3B));
-    private static readonly Brush On = Frozen(Color.FromRgb(0x4C, 0xC2, 0xFF));
+    private static Brush On => Theme.Brush("AccentBrush");
 
     private ScreenRecorder? _recorder; // null while Ready (area picked, not started)
     private bool _micWanted;           // sound choices made while Ready, applied on Start
@@ -91,7 +91,7 @@ internal sealed class RecordingHud : Window
         _pill = new Border
         {
             Margin = new Thickness(8),
-            Background = new SolidColorBrush(Color.FromArgb(0xF5, 0x1C, 0x1C, 0x20)),
+            Background = Theme.Brush("SurfaceBrush"),
             BorderBrush = (Brush)Application.Current.FindResource("StrokeBrush"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(17),

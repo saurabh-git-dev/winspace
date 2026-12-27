@@ -21,6 +21,7 @@ public partial class PanelWindow : Window
         _controller = controller;
         DataContext = controller;
         InitializeComponent();
+        Backdrop.Attach(this, BackdropKind.Mica, () => _look);
         Deactivated += (_, _) =>
         {
             if (_controller.PanelPinned) _inFront = false; // stays on top, but you've moved on to another window
@@ -105,6 +106,13 @@ public partial class PanelWindow : Window
             return;
         }
         var wasActive = IsActive;
+        if (!_controller.Config.ShowPanelOnDesktop)
+        {
+            // Not kept on the desktop: out of the way means hidden, until the quick bar keys bring it back.
+            Hide();
+            if (wasActive) Native.RestoreForeground(ReturnFocusTo);
+            return;
+        }
         var hwnd = new WindowInteropHelper(this).Handle;
         Native.SetWindowPos(new WindowInteropHelper(this).Handle, new IntPtr(-2) /* HWND_NOTOPMOST */, 0, 0, 0, 0,
             Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE);
@@ -113,9 +121,12 @@ public partial class PanelWindow : Window
     }
 
     /// <summary>Width, size, see-through and corners, from Settings → Appearance. The right edge stays put when the width changes.</summary>
+    private AppearanceConfig _look = new();
+
     public void ApplyAppearance(AppearanceConfig look)
     {
-        AppearanceStyle.Apply(Root, look.PanelScale, look);
+        _look = look;
+        AppearanceStyle.Apply(this, Root, look.PanelScale, look, BackdropKind.Mica);
         if (Math.Abs(Width - look.PanelWidth) < 0.5) return;
         if (_placed) Left += Width - look.PanelWidth;
         Width = look.PanelWidth;

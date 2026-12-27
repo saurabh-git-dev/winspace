@@ -5,18 +5,13 @@ using WinSpace.Core;
 
 namespace WinSpace;
 
-/// <summary>Applies the Appearance settings (size, see-through, corners) to the quick bar's or panel's card.</summary>
+/// <summary>Applies the Appearance settings to the quick bar or panel: size here, corners and material in <see cref="Backdrop"/>.</summary>
 internal static class AppearanceStyle
 {
-    public static void Apply(Border root, int scalePercent, AppearanceConfig a)
+    public static void Apply(Window window, Border root, int scalePercent, AppearanceConfig a, BackdropKind kind)
     {
         var s = scalePercent / 100.0;
         root.LayoutTransform = scalePercent == 100 ? Transform.Identity : new ScaleTransform(s, s);
-        root.CornerRadius = new CornerRadius(a.CornerRadius);
-        var surface = (SolidColorBrush)Application.Current.FindResource("SurfaceBrush");
-        var c = surface.Color;
-        var bg = new SolidColorBrush(Color.FromArgb((byte)(c.A * a.Opacity / 100), c.R, c.G, c.B));
-        bg.Freeze();
-        root.Background = bg;
+        Backdrop.ApplyTo(window, kind, a);
     }
 }

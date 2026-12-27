@@ -18,7 +18,10 @@ public class AppearanceTests
         Assert.Equal(100, a.QuickBarScale);
         Assert.Equal(100, a.PanelScale);
         Assert.Equal(100, a.Opacity);
-        Assert.Equal(16, a.CornerRadius);
+        Assert.Equal(8, a.CornerRadius);
+        Assert.Equal(ColorMode.Auto, a.PanelTheme);
+        Assert.Equal(ColorMode.Dark, a.QuickBarTheme);
+        Assert.True(a.Transparency);
     }
 
     [Fact]
@@ -73,5 +76,40 @@ public class AppearanceTests
         var back = System.Text.Json.JsonSerializer.Deserialize<AppConfig>(System.Text.Json.JsonSerializer.Serialize(c, ConfigStore.Options), ConfigStore.Options)!.Normalize();
         Assert.Equal(QuickBarSpot.BottomCenter, back.Appearance.QuickBarSpot);
         Assert.Equal(720, back.Appearance.PanelWidth);
+    }
+
+    [Theory]
+    [InlineData(ColorMode.Auto, true, true)]
+    [InlineData(ColorMode.Auto, false, false)]
+    [InlineData(ColorMode.Light, true, false)]
+    [InlineData(ColorMode.Dark, false, true)]
+    public void Theme_follows_windows_or_the_choice(ColorMode mode, bool windowsDark, bool expected)
+    {
+        Assert.Equal(expected, AppearanceConfig.IsDark(mode, windowsDark));
+    }
+
+    [Theory]
+    [InlineData(0, WindowCorners.Square)]
+    [InlineData(4, WindowCorners.Small)]
+    [InlineData(8, WindowCorners.Round)]
+    [InlineData(16, WindowCorners.Round)]
+    public void Corner_setting_maps_to_windows_corner_styles(int radius, WindowCorners expected)
+    {
+        Assert.Equal(expected, new AppearanceConfig { CornerRadius = radius }.Normalize().CornerStyle());
+    }
+
+    [Fact]
+    public void Theme_and_transparency_are_saved_and_bad_values_reset()
+    {
+        var c = new AppConfig { Appearance = new AppearanceConfig { PanelTheme = ColorMode.Dark, QuickBarTheme = ColorMode.Light, Transparency = false } };
+        var json = System.Text.Json.JsonSerializer.Serialize(c, ConfigStore.Options);
+        Assert.DoesNotContain("cornerStyle", json, StringComparison.OrdinalIgnoreCase);
+        var back = System.Text.Json.JsonSerializer.Deserialize<AppConfig>(json, ConfigStore.Options)!.Normalize();
+        Assert.Equal(ColorMode.Dark, back.Appearance.PanelTheme);
+        Assert.Equal(ColorMode.Light, back.Appearance.QuickBarTheme);
+        Assert.False(back.Appearance.Transparency);
+        var bad = new AppearanceConfig { PanelTheme = (ColorMode)9, QuickBarTheme = (ColorMode)9 }.Normalize();
+        Assert.Equal(ColorMode.Auto, bad.PanelTheme);
+        Assert.Equal(ColorMode.Dark, bad.QuickBarTheme);
     }
 }

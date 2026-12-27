@@ -49,7 +49,7 @@ internal sealed class RecordModeMenu : Window
         {
             Margin = new Thickness(10),
             Width = 270,
-            Background = new SolidColorBrush(Color.FromArgb(0xF7, 0x1C, 0x1C, 0x20)),
+            Background = Theme.Brush("SurfaceBrush"),
             BorderBrush = (Brush)Application.Current.FindResource("StrokeBrush"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(12),
@@ -78,7 +78,7 @@ internal sealed class RecordModeMenu : Window
     {
         var key = new Border
         {
-            Background = new SolidColorBrush(Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF)),
+            Background = Theme.Brush("HoverBrush"),
             CornerRadius = new CornerRadius(4),
             Padding = new Thickness(6, 1, 6, 1),
             VerticalAlignment = VerticalAlignment.Center,

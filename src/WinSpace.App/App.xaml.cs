@@ -31,7 +31,7 @@ public partial class App : Application
             try
             {
                 Controller = new AppController();
-                Controller.RenderSnapshots(dir, real: Array.IndexOf(e.Args, "--real") >= 0);
+                Controller.RenderSnapshots(dir, real: Array.IndexOf(e.Args, "--real") >= 0, light: Array.IndexOf(e.Args, "--light") >= 0);
             }
             catch (Exception ex)
             {

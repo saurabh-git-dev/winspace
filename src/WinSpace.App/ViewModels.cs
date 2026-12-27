@@ -25,9 +25,7 @@ public abstract class Observable : INotifyPropertyChanged
 /// <summary>One clickable thing: a project, folder, app or tool.</summary>
 public sealed class TileViewModel : Observable
 {
-    private static readonly Brush RunningBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x3D, 0xDC, 0x84)));
-    private static readonly Brush IdleBrush = Freeze(new SolidColorBrush(Color.FromArgb(0x80, 0xFF, 0xFF, 0xFF)));
-    private static readonly Brush MissingBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0x9C, 0x6B)));
+    // Colours are theme brush names, looked up by the window showing the tile (the quick bar and panel can differ).
 
     private bool _isRunning;
 
@@ -70,7 +68,8 @@ public sealed class TileViewModel : Observable
     public bool IsMissing { get; init; }
     /// <summary>A code project: its chip gets a folder button that opens it in Explorer.</summary>
     public bool IsProject => Section == "Projects";
-    public Brush GlyphBrush { get; init; } = Freeze(new SolidColorBrush(Color.FromRgb(0xE8, 0xE8, 0xEC)));
+    /// <summary>The theme brush for the glyph, e.g. FolderGlyphBrush.</summary>
+    public string GlyphKey { get; init; } = "TextBrush";
 
     public bool ShowGlyph => Icon is null;
     public bool IsApp => ProcessName is not null;
@@ -85,7 +84,7 @@ public sealed class TileViewModel : Observable
             if (Set(ref _isRunning, value))
             {
                 Raise(nameof(StatusText));
-                Raise(nameof(StatusBrush));
+                Raise(nameof(StatusKey));
             }
         }
     }
@@ -134,7 +133,7 @@ public sealed class TileViewModel : Observable
             {
                 Raise(nameof(HasStar));
                 Raise(nameof(StarGlyph));
-                Raise(nameof(StarBrush));
+                Raise(nameof(StarKey));
                 Raise(nameof(StarTooltip));
             }
         }
@@ -142,11 +141,11 @@ public sealed class TileViewModel : Observable
 
     public bool HasStar => _favorite is not null;
     public string StarGlyph => _favorite is WinSpace.Core.FavoriteState.None or null ? "\uE734" : "\uE735";
-    public Brush StarBrush => _favorite switch
+    public string StarKey => _favorite switch
     {
-        WinSpace.Core.FavoriteState.Folder or WinSpace.Core.FavoriteState.App => FolderStarBrush,
-        WinSpace.Core.FavoriteState.Project => ProjectStarBrush,
-        _ => IdleBrush,
+        WinSpace.Core.FavoriteState.Folder or WinSpace.Core.FavoriteState.App => "FolderGlyphBrush",
+        WinSpace.Core.FavoriteState.Project => "ProjectGlyphBrush",
+        _ => "FaintTextBrush",
     };
     public string StarTooltip => _favorite switch
     {
@@ -157,14 +156,11 @@ public sealed class TileViewModel : Observable
         _ => "Save to your folders",
     };
 
-    private static readonly Brush FolderStarBrush = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0xD3, 0x5C)));
-    private static readonly Brush ProjectStarBrush = Freeze(new SolidColorBrush(Color.FromRgb(0x4C, 0xC2, 0xFF)));
-
     /// <summary>What a click on the star does (set by the controller).</summary>
     public Action? ToggleFavorite { get; init; }
 
     public string StatusText => IsMissing ? "not found" : !IsApp ? "" : IsRunning ? "running" : "start";
-    public Brush StatusBrush => IsMissing ? MissingBrush : IsRunning ? RunningBrush : IdleBrush;
+    public string StatusKey => IsMissing ? "DangerBrush" : IsRunning ? "RunningBrush" : "FaintTextBrush";
 
     private static Brush Freeze(Brush b)
     {

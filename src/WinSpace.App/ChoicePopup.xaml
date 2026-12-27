@@ -3,13 +3,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="WinSpace spelling" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True" SizeToContent="WidthAndHeight"
-        FontFamily="{StaticResource UiFont}" Foreground="{StaticResource TextBrush}">
-  <Border Margin="12" Background="{StaticResource SurfaceBrush}" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1"
+        FontFamily="{StaticResource UiFont}" Foreground="{DynamicResource TextBrush}">
+  <Border Margin="12" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1"
           CornerRadius="12" Padding="6" MinWidth="220" Effect="{StaticResource PanelShadow}">
     <StackPanel>
       <StackPanel Orientation="Horizontal" Margin="8,4,8,6">
-        <TextBlock x:Name="WordText" FontSize="13" Foreground="#FFFF8A80" TextDecorations="Strikethrough"/>
-        <TextBlock x:Name="HintText" Text="  pick a word" FontSize="12" Foreground="{StaticResource SubtleTextBrush}" VerticalAlignment="Center"/>
+        <TextBlock x:Name="WordText" FontSize="13" Foreground="{DynamicResource DangerBrush}" TextDecorations="Strikethrough"/>
+        <TextBlock x:Name="HintText" Text="  pick a word" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center"/>
       </StackPanel>
       <ItemsControl x:Name="ChoiceList" Focusable="False">
         <ItemsControl.ItemTemplate>
@@ -20,21 +20,21 @@
                   <ColumnDefinition Width="22"/>
                   <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="{Binding Key}" FontSize="12" Foreground="{StaticResource SubtleTextBrush}" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding Key}" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center"/>
                 <TextBlock Grid.Column="1" Text="{Binding Word}" FontSize="14" FontWeight="{Binding Weight}" VerticalAlignment="Center"/>
               </Grid>
             </Button>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>
-      <Rectangle Height="1" Fill="{StaticResource StrokeBrush}" Margin="6,4"/>
+      <Rectangle Height="1" Fill="{DynamicResource StrokeBrush}" Margin="6,4"/>
       <Button Style="{StaticResource FlatButton}" Padding="8,5" HorizontalContentAlignment="Stretch" Click="Add_Click">
         <Grid>
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="22"/>
             <ColumnDefinition Width="*"/>
           </Grid.ColumnDefinitions>
-          <TextBlock Text="A" FontSize="12" Foreground="{StaticResource SubtleTextBrush}" VerticalAlignment="Center"/>
+          <TextBlock Text="A" FontSize="12" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center"/>
           <TextBlock x:Name="AddLabel" Grid.Column="1" FontSize="12" VerticalAlignment="Center"/>
         </Grid>
       </Button>
@@ -44,7 +44,7 @@
             <ColumnDefinition Width="22"/>
             <ColumnDefinition Width="*"/>
           </Grid.ColumnDefinitions>
-          <TextBlock Text="Esc" FontSize="11" Foreground="{StaticResource SubtleTextBrush}" VerticalAlignment="Center"/>
+          <TextBlock Text="Esc" FontSize="11" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center"/>
           <TextBlock Grid.Column="1" Text="Keep as typed" FontSize="12" VerticalAlignment="Center" Margin="4,0,0,0"/>
         </Grid>
       </Button>

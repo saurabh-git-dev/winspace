@@ -29,7 +29,7 @@ internal sealed class RecordPicker : Window
     private readonly Border _display = new() { BorderBrush = Accent, BorderThickness = new Thickness(3), IsHitTestVisible = false };
     private readonly Border _sizeTag;
     private readonly Border _hint;
-    private readonly TextBlock _sizeText = new() { Foreground = Brushes.White, FontSize = 12, FontFamily = new FontFamily("Cascadia Mono, Consolas") };
+    private readonly TextBlock _sizeText = new() { Foreground = Theme.Brush("TextBrush"), FontSize = 12, FontFamily = new FontFamily("Cascadia Mono, Consolas") };
     private readonly Canvas _canvas = new();
     private readonly DispatcherTimer _follow = new() { Interval = TimeSpan.FromMilliseconds(80) };
 
@@ -57,7 +57,7 @@ internal sealed class RecordPicker : Window
 
         _sizeTag = new Border
         {
-            Background = new SolidColorBrush(Color.FromArgb(0xF2, 0x1C, 0x1C, 0x20)),
+            Background = Theme.Brush("SurfaceBrush"),
             CornerRadius = new CornerRadius(6),
             Padding = new Thickness(8, 3, 8, 3),
             Child = _sizeText,
@@ -67,7 +67,7 @@ internal sealed class RecordPicker : Window
         var many = _displays.Length > 1;
         _hint = new Border
         {
-            Background = new SolidColorBrush(Color.FromArgb(0xF2, 0x1C, 0x1C, 0x20)),
+            Background = Theme.Brush("SurfaceBrush"),
             BorderBrush = (Brush)Application.Current.FindResource("StrokeBrush"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10),
@@ -81,7 +81,7 @@ internal sealed class RecordPicker : Window
                     new System.Windows.Shapes.Ellipse { Width = 10, Height = 10, Fill = RecordRed, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) },
                     new TextBlock
                     {
-                        Foreground = new SolidColorBrush(Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF)),
+                        Foreground = Theme.Brush("TextBrush"),
                         FontSize = 13,
                         TextAlignment = TextAlignment.Center,
                         Text = displayOnly

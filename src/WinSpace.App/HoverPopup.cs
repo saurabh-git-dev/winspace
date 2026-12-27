@@ -110,7 +110,7 @@ internal sealed class HoverPopup : Window
         var title = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         title.Children.Add(new TextBlock
         {
-            Text = issue.Word, FontSize = 13, FontFamily = font, Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x8A, 0x80)),
+            Text = issue.Word, FontSize = 13, FontFamily = font, Foreground = Theme.Brush("DangerBrush"),
             TextDecorations = TextDecorations.Strikethrough,
         });
         title.Children.Add(new TextBlock

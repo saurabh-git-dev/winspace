@@ -7,14 +7,14 @@
     <Image x:Name="Frozen" Stretch="Fill"/>
     <Path x:Name="Dim" Fill="#8C000000"/>
     <Canvas>
-      <Border x:Name="Box" BorderBrush="{StaticResource AccentBrush}" BorderThickness="2"/>
-      <Border x:Name="SizeTag" Background="#F21C1C20" CornerRadius="6" Padding="8,3">
+      <Border x:Name="Box" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2"/>
+      <Border x:Name="SizeTag" Background="{DynamicResource SurfaceBrush}" CornerRadius="6" Padding="8,3">
         <TextBlock x:Name="SizeText" Foreground="White" FontSize="12" FontFamily="Cascadia Mono, Consolas"/>
       </Border>
     </Canvas>
-    <Border VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,24,0,0" Background="#F21C1C20"
-            CornerRadius="10" Padding="14,8" BorderBrush="{StaticResource StrokeBrush}" BorderThickness="1" IsHitTestVisible="False">
-      <TextBlock Foreground="#E6FFFFFF" FontSize="13"
+    <Border VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,24,0,0" Background="{DynamicResource SurfaceBrush}"
+            CornerRadius="10" Padding="14,8" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1" IsHitTestVisible="False">
+      <TextBlock Foreground="{DynamicResource TextBrush}" FontSize="13"
                  Text="Click or Enter to save  ·  Scroll to resize  ·  Shift+scroll width  ·  Ctrl+scroll height  ·  Esc to cancel"/>
     </Border>
   </Grid>
