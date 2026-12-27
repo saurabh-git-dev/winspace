@@ -27,6 +27,15 @@ public class SmartSpellerTests
         new(SmallWords(), Common, typos, ignore, valid, extra);
 
     [Fact]
+    public void Your_typos_can_capitalize_acronyms()
+    {
+        var speller = Speller(new(StringComparer.OrdinalIgnoreCase) { ["json"] = "JSON", ["mcps"] = "MCPs" });
+        var fixes = speller.Check("json Json mcps").Select(i => i.Fix).ToList();
+        Assert.Equal(new[] { "JSON", "JSON", "MCPs" }, fixes);
+        Assert.Empty(speller.Check("JSON and MCPs")); // already right: left alone
+    }
+
+    [Fact]
     public void Known_words_are_fine()
     {
         Assert.Empty(Speller().Check("hello world, the cat"));
