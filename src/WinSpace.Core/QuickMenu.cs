@@ -45,6 +45,11 @@ public static class QuickMenu
         if (text.StartsWith(w, StringComparison.OrdinalIgnoreCase)) return 0;
         var at = text.IndexOf(w, StringComparison.OrdinalIgnoreCase);
         if (at > 0) return IsWordStart(text, at) ? 2 : 5;
+        // Dashes, dots and spaces ignored: "7z" for "7-Zip", "apiserver" for "api-server".
+        if (Squeezed(text).StartsWith(Squeezed(w), StringComparison.OrdinalIgnoreCase) && Squeezed(w).Length > 0) return 3;
+        // Near misses, after exact text: a slip of the keyboard ("portk" for "Portal"), then a sound-alike ("fone" for "Phone").
+        if (Typo.Near(text, w)) return 6;
+        if (Phonetic.Near(text, w)) return 7;
 
         // Letters in order with gaps: score by how spread out they are; landing on word starts helps.
         var pos = -1;
@@ -58,7 +63,15 @@ public static class QuickMenu
             if (IsWordStart(text, next)) starts++;
             pos = next;
         }
-        return 10 + Math.Min(gaps, 25) - Math.Min(starts, 5);
+        return Math.Max(8, 10 + Math.Min(gaps, 25) - Math.Min(starts, 5)); // always below the near misses
+    }
+
+    private static string Squeezed(string s)
+    {
+        var b = new System.Text.StringBuilder(s.Length);
+        foreach (var ch in s)
+            if (char.IsLetterOrDigit(ch)) b.Append(ch);
+        return b.ToString();
     }
 
     private static int IndexOfIgnoreCase(string text, char ch, int from)

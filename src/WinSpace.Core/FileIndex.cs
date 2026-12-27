@@ -103,6 +103,20 @@ public sealed class FileIndex
             pos = entry >= 0 ? end + 1 : at + 1;
         }
 
+        // Few or no exact matches for one word: look for near misses too, typos ("portk" for "Portal") then sound-alikes ("fone" for "Phone").
+        if (wild is null && words.Length == 1 && hits.Count < 10 && words[0].Length >= Phonetic.MinLength)
+        {
+            var exact = hits.Select(h => h.Entry).ToHashSet();
+            for (var entry = 0; entry < Count && hits.Count < 5000; entry++)
+            {
+                if (_parent[entry] < 0 || exact.Contains(entry)) continue;
+                var name = _names.AsSpan(_start[entry], End(entry) - _start[entry]);
+                // Sound-alikes for folders only: half a million file names give too many loose hits, too slowly.
+                var near = Typo.Near(name, words[0]) ? 8 : _isDir[entry] && Phonetic.Near(name, words[0]) ? 9 : 0;
+                if (near > 0) hits.Add((entry, (near + (_isDir[entry] ? 0 : 3)) * 10 + Math.Min(Depth(entry), 9)));
+            }
+        }
+
         return hits.OrderBy(h => h.Score).Take(max)
             .Select(h => new SearchItem(_isDir[h.Entry] ? SearchKind.Folder : SearchKind.File, Name(h.Entry), FullPath(h.Entry), SearchSource.Local))
             .ToList();

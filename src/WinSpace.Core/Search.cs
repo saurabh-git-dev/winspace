@@ -172,7 +172,7 @@ public static class SearchRanker
             else
             {
                 // Hundreds of apps and files: the name must contain what you typed (at a word start, or inside it),
-                // else "rep" would find "fiREfox Private". Paths are ignored: they're full of unrelated words.
+                // or nearly (a typo, a sound-alike), else "rep" would find "fiREfox Private". Paths are ignored: they're full of unrelated words.
                 m = QuickMenu.Score(item.Name, "", words);
                 if (m < 0 || m > SubstringLimit * words.Length) return null;
             }
@@ -196,8 +196,8 @@ public static class SearchRanker
         return Math.Min(Math.Max(0, depth - 4), 10);
     }
 
-    /// <summary>Per typed word: up to 5 is "the text contains it"; 10+ is letters scattered through it; 40+ is in the path.</summary>
-    private const int SubstringLimit = 5, LooseLimit = 45;
+    /// <summary>Per typed word: up to 5 is "the text contains it", 6 a typo, 7 a sound-alike; 8+ is letters scattered through it; 40+ is in the path.</summary>
+    private const int SubstringLimit = 7, LooseLimit = 45;
 
     public static int KindOrder(SearchKind kind) => kind switch
     {
