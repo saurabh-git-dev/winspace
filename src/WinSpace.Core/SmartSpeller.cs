@@ -38,6 +38,7 @@ public sealed partial class SmartSpeller
     private readonly WordFrequency _words;
     private readonly IReadOnlyDictionary<string, string[]> _common;
     private readonly Dictionary<string, string> _userTypos;
+    private readonly bool _userTyposWithDigits;
     private readonly HashSet<string> _ignore;
     private readonly Func<string, bool>? _isValidWord;
     private readonly Func<string, IReadOnlyList<string>>? _extraSuggestions;
@@ -55,6 +56,7 @@ public sealed partial class SmartSpeller
         _userTypos = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (from, to) in userTypos ?? new Dictionary<string, string>())
             if (!string.IsNullOrWhiteSpace(from) && !string.IsNullOrWhiteSpace(to)) _userTypos[from.Trim()] = to.Trim();
+        _userTyposWithDigits = _userTypos.Keys.Any(k => k.Any(char.IsDigit));
         _ignore = new HashSet<string>((ignoreWords ?? Array.Empty<string>()).Where(w => !string.IsNullOrWhiteSpace(w)).Select(w => w.Trim()),
             StringComparer.OrdinalIgnoreCase);
         _isValidWord = isValidWord;
@@ -77,8 +79,22 @@ public sealed partial class SmartSpeller
             var issue = CheckWord(m.Value, m.Index);
             if (issue is not null) issues.Add(issue);
         }
+
+        // Words with digits (ec2, s3, k8s) are normally left alone as code, but your own typo fixes still apply.
+        if (_userTyposWithDigits)
+        {
+            foreach (Match m in WordWithDigitsRegex().Matches(text))
+            {
+                if (!m.Value.Any(char.IsDigit) || !_userTypos.TryGetValue(m.Value, out var mine) || m.Value == mine) continue;
+                issues.Add(new WordIssue(m.Index, m.Length, m.Value, Verdict.Fixed, TextCorrector.MatchCase(m.Value, mine), new[] { mine }, "your typos"));
+            }
+            issues.Sort((a, b) => a.Start.CompareTo(b.Start));
+        }
         return issues;
     }
+
+    [GeneratedRegex(@"(?<![\p{L}\p{N}_./\\-])[\p{L}\p{N}]+(?![\p{L}\p{N}_/\\-]|\.[\p{L}\p{N}])")]
+    private static partial Regex WordWithDigitsRegex();
 
     public WordIssue? CheckWord(string token, int start = 0)
     {

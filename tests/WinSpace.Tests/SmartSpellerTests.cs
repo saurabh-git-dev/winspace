@@ -36,6 +36,17 @@ public class SmartSpellerTests
     }
 
     [Fact]
+    public void Your_typos_apply_to_words_with_digits()
+    {
+        var speller = Speller(new(StringComparer.OrdinalIgnoreCase) { ["ec2"] = "EC2" });
+        var issue = Assert.Single(speller.Check("run the cat ec2, now"));
+        Assert.Equal("EC2", issue.Fix);
+        Assert.Equal(12, issue.Start);
+        Assert.Equal(3, issue.Length);
+        Assert.DoesNotContain(speller.Check("EC2 and ec2.amazonaws.com and src/ec2 and v2"), i => i.Source == "your typos"); // right already, or part of a name or path
+    }
+
+    [Fact]
     public void Known_words_are_fine()
     {
         Assert.Empty(Speller().Check("hello world, the cat"));
