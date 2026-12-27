@@ -182,3 +182,73 @@ public class EdgeCaseTests
     public void Odd_corner_values_map_sensibly(int radius, WindowCorners expected) =>
         Assert.Equal(expected, new AppearanceConfig { CornerRadius = radius }.Normalize().CornerStyle());
 }
+
+public class SystemDriveIndexTests
+{
+    [Theory]
+    [InlineData(@"C:\Windows\System32\drivers\etc\hosts")]
+    [InlineData(@"C:\Program Files\App\app.exe")]
+    [InlineData(@"C:\Program Files (x86)\App\x.dll")]
+    [InlineData(@"C:\ProgramData\Vendor\log.txt")]
+    [InlineData(@"C:\$Recycle.Bin\S-1\file")]
+    [InlineData(@"C:\Users\you\AppData\Local\Temp\x.tmp")]
+    [InlineData(@"D:\code\web\node_modules\left-pad\index.js")]
+    public void Changes_in_left_out_folders_are_ignored(string path) => Assert.True(FileIndex.InSkippedFolder(path));
+
+    [Theory]
+    [InlineData(@"C:\Users\you\Documents\report.pdf")]
+    [InlineData(@"C:\code\portal\readme.md")]
+    [InlineData(@"C:\Windows-notes.txt")]                  // a file named like a system folder
+    [InlineData(@"D:\Backup\Windows\notes.txt")]           // "Windows" deeper down is yours
+    [InlineData(@"C:\Users\you\Projects\Program Files\x")] // so is a "Program Files" inside your folders
+    public void Changes_in_your_folders_count(string path) => Assert.False(FileIndex.InSkippedFolder(path));
+
+    [Fact]
+    public void Walking_C_skips_Windows_programs_and_app_data()
+    {
+        var disk = new Dictionary<string, (string, bool)[]>(StringComparer.OrdinalIgnoreCase)
+        {
+            [@"C:\"] = new[] { ("Windows", true), ("Program Files", true), ("ProgramData", true), ("$Recycle.Bin", true), ("Users", true), ("code", true), ("notes.txt", false) },
+            [@"C:\Windows"] = new[] { ("explorer.exe", false) },
+            [@"C:\Program Files"] = new[] { ("Tool", true) },
+            [@"C:\Users"] = new[] { ("you", true) },
+            [@"C:\Users\you"] = new[] { ("AppData", true), ("Documents", true) },
+            [@"C:\Users\you\AppData"] = new[] { ("cache.bin", false) },
+            [@"C:\Users\you\Documents"] = new[] { ("Windows", true), ("report.pdf", false) },
+            [@"C:\code"] = new[] { ("portal", true) },
+        };
+        IEnumerable<(string, bool)> List(string path) => disk.TryGetValue(path, out var e) ? e : Array.Empty<(string, bool)>();
+        var index = FileIndex.Build(new[] { @"C:\" }, List);
+        Assert.Empty(index.Search("explorer"));
+        Assert.Empty(index.Search("cache"));
+        Assert.Empty(index.Search("Tool"));
+        Assert.Equal(@"C:\code\portal", index.Search("portal")[0].Path);
+        Assert.Equal(@"C:\Users\you\Documents\report.pdf", index.Search("report")[0].Path);
+        Assert.Equal(@"C:\Users\you\Documents\Windows", Assert.Single(index.Search("windows")).Path); // your own "Windows" folder stays
+    }
+}
+
+public class ListingTests
+{
+    private static RankedItem File(int i) => new(new SearchItem(SearchKind.File, $"clip{i}.mp4", $@"E:\v\clip{i}.mp4", SearchSource.Local), 100 - i * 0.01);
+
+    [Fact]
+    public void A_typed_search_shows_the_top_ten_files()
+    {
+        var ranked = Enumerable.Range(0, 300).Select(File).ToList();
+        Assert.Equal(11, SearchLayout.Arrange(ranked).Count); // best match + 10
+    }
+
+    [Fact]
+    public void A_pattern_lists_them_all_up_to_the_limit()
+    {
+        Assert.Equal(300, SearchLayout.Arrange(Enumerable.Range(0, 300).Select(File).ToList(), listing: true).Count);
+        Assert.Equal(SearchLayout.ListingLimit + 1, SearchLayout.Arrange(Enumerable.Range(0, 900).Select(File).ToList(), listing: true).Count);
+    }
+
+    [Theory]
+    [InlineData(11, 11, "11")]
+    [InlineData(11, 85, "11 of 85")]
+    [InlineData(0, 0, "0")]
+    public void Count_says_when_more_were_found(int shown, int found, string expected) => Assert.Equal(expected, SearchLayout.CountText(shown, found));
+}

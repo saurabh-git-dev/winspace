@@ -223,9 +223,16 @@ public static class SearchLayout
         _ => "Files",
     };
 
-    public static int LimitOf(SearchKind kind) => kind == SearchKind.File ? 10 : 6;
+    /// <summary>A pattern ("*.mp4") lists what fits, up to this many of each kind; the menu scrolls.</summary>
+    public const int ListingLimit = 500;
 
-    public static IReadOnlyList<(RankedItem Result, string Section)> Arrange(IReadOnlyList<RankedItem> ranked)
+    public static int LimitOf(SearchKind kind, bool listing = false) => listing ? ListingLimit : kind == SearchKind.File ? 10 : 6;
+
+    /// <summary>"10 of 85" when more were found than shown, else just the number.</summary>
+    public static string CountText(int shown, int found, bool more = false) =>
+        found > shown || more ? $"{shown} of {found}{(more ? "+" : "")}" : $"{shown}";
+
+    public static IReadOnlyList<(RankedItem Result, string Section)> Arrange(IReadOnlyList<RankedItem> ranked, bool listing = false)
     {
         var rows = new List<(RankedItem, string)>();
         if (ranked.Count == 0) return rows;
@@ -233,7 +240,7 @@ public static class SearchLayout
         rows.Add((top, BestMatch));
         foreach (var kind in new[] { SearchKind.App, SearchKind.Project, SearchKind.Folder, SearchKind.File })
         {
-            foreach (var r in ranked.Where(r => r.Item.Kind == kind && !ReferenceEquals(r, top)).Take(LimitOf(kind)))
+            foreach (var r in ranked.Where(r => r.Item.Kind == kind && !ReferenceEquals(r, top)).Take(LimitOf(kind, listing)))
                 rows.Add((r, SectionOf(kind)));
         }
         return rows;

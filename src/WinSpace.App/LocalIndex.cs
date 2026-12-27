@@ -150,7 +150,7 @@ internal sealed class LocalIndex : IDisposable
     private void Changed(string path)
     {
         // Build output and package folders change all the time and aren't indexed anyway.
-        if (SearchFilters.IsNoise(path)) return;
+        if (SearchFilters.IsNoise(path) || FileIndex.InSkippedFolder(path)) return;
         _dirty = true;
         _lastChangeUtc = DateTime.UtcNow;
     }

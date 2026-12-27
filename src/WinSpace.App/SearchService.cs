@@ -67,13 +67,15 @@ internal sealed class SearchService : IDisposable
 
     private bool LocalOn => _config().Search.Files && _config().Search.OwnIndex;
 
-    /// <summary>Every fixed drive except the Windows one (its user folders are in Windows' index), plus your extra folders.</summary>
+    /// <summary>
+    /// Every fixed drive, the Windows one too (Windows' own index misses folders like C:\code, and can't match typos),
+    /// plus your extra folders. System and program folders are left out while walking.
+    /// </summary>
     private IReadOnlyList<string> LocalRoots()
     {
         if (!LocalOn) return Array.Empty<string>();
-        var system = Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.Windows)) ?? @"C:\";
         var drives = DriveInfo.GetDrives()
-            .Where(d => d.DriveType == DriveType.Fixed && d.IsReady && !string.Equals(d.Name, system, StringComparison.OrdinalIgnoreCase))
+            .Where(d => d.DriveType == DriveType.Fixed && d.IsReady)
             .Select(d => d.Name);
         var extra = _config().Search.Folders.Select(LaunchPlanner.Expand);
         return drives.Concat(extra).ToList();
@@ -106,7 +108,7 @@ internal sealed class SearchService : IDisposable
                 IReadOnlyList<SearchItem> found;
                 try
                 {
-                    found = index.Search(query, 60);
+                    found = index.Search(query, Listing(query) ? SearchLayout.ListingLimit : 60);
                 }
                 catch (Exception ex)
                 {
@@ -135,8 +137,18 @@ internal sealed class SearchService : IDisposable
         });
     }
 
-    private IReadOnlyList<(RankedItem, string)> Arrange(string query) =>
-        SearchLayout.Arrange(SearchRanker.Rank(_session.All, query, History, DateTime.UtcNow));
+    private IReadOnlyList<(RankedItem, string)> Arrange(string query)
+    {
+        var ranked = SearchRanker.Rank(_session.All, query, History, DateTime.UtcNow);
+        Found = ranked.Count;
+        return SearchLayout.Arrange(ranked, Listing(query));
+    }
+
+    /// <summary>A pattern like "*.mp4" or "report*2024": a listing, shown in full rather than the top few.</summary>
+    private static bool Listing(string query) => Wildcard.Matcher(query) is not null;
+
+    /// <summary>How many results the last arranged search found, before the menu kept the top few of each kind.</summary>
+    public int Found { get; private set; }
 
     /// <summary>Remember a pick, saved a moment later (one write for a burst of picks).</summary>
     public void RecordPick(SearchItem item, string query)
@@ -189,7 +201,7 @@ internal sealed class SearchService : IDisposable
 
     private IReadOnlyList<SearchItem> QueryIndex(string query, int gen)
     {
-        var sql = SearchFilters.IndexQuery(query, IndexTop, SearchFolders());
+        var sql = SearchFilters.IndexQuery(query, Listing(query) ? SearchLayout.ListingLimit : IndexTop, SearchFolders());
         if (sql is null) return Array.Empty<SearchItem>();
         var results = new List<SearchItem>();
         lock (_indexLock) // one query at a time; a newer search simply waits its turn

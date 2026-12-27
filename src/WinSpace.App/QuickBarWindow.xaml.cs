@@ -295,7 +295,7 @@ public partial class QuickBarWindow : Window
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var tiles = rows.Select(r => _controller.TileForResult(r.Result.Item, r.Section)).ToList();
             ShowRows(tiles, pending);
-            MenuCount.Text = pending ? "searching…" : $"{tiles.Count}";
+            MenuCount.Text = pending ? "searching…" : SearchLayout.CountText(tiles.Count, _controller.Search.Found);
             _controller.LoadIconsLater(tiles);
             if (FilterTimes.Count < 1000) FilterTimes.Add(sw.Elapsed.TotalMilliseconds);
         });

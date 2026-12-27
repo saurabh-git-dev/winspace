@@ -152,7 +152,33 @@ public sealed class FileIndex
         ".cache", "$RECYCLE.BIN", "System Volume Information", "_deps", "third_party", ".next", ".nuxt", ".gradle", ".m2",
         ".nuget", ".terraform", "CMakeFiles", ".pytest_cache", ".mypy_cache", "bower_components", "Pods", "DerivedData",
         "$WinREAgent", "Config.Msi", "Recovery", "WindowsApps", "WpSystem",
+        "AppData", // programs' own data in every user folder: thousands of files nobody looks for
     };
+
+    /// <summary>Right under a drive (C:\Windows, C:\Program Files...): Windows and installed programs. Apps come from the Start menu.</summary>
+    private static readonly HashSet<string> SystemTop = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Windows", "Program Files", "Program Files (x86)", "ProgramData", "PerfLogs", "Windows.old", "OneDriveTemp",
+        "Intel", "AMD", "NVIDIA", "MSOCache", "inetpub", "Drivers", "XboxGames",
+    };
+
+    /// <summary>Whether to leave out folder <paramref name="name"/> found right under a drive root.</summary>
+    public static bool SkipAtDriveRoot(string name) => SystemTop.Contains(name) || name.StartsWith('$');
+
+    /// <summary>
+    /// Whether a changed path is in a folder the index leaves out, so changes there (Windows and programs write
+    /// in AppData and Program Files all the time) don't make it rebuild.
+    /// </summary>
+    public static bool InSkippedFolder(string path)
+    {
+        var parts = path.Split('\\', StringSplitOptions.RemoveEmptyEntries);
+        for (var i = 1; i < parts.Length - 1; i++) // the drive, then folders; the last part is the file itself
+        {
+            if (i == 1 && SkipAtDriveRoot(parts[i])) return true;
+            if (SkipFolder(parts[i], Array.Empty<string>())) return true;
+        }
+        return false;
+    }
 
     /// <summary>Inside a Unity project these are huge and generated.</summary>
     private static readonly string[] UnityGenerated = { "Library", "Temp", "Logs", "obj", "Build", "Builds" };
@@ -213,7 +239,7 @@ public sealed class FileIndex
                 var siblingNames = children.Select(c => c.Name).ToList();
                 foreach (var (name, dir) in children)
                 {
-                    if (dir && SkipFolder(name, siblingNames)) continue;
+                    if (dir && (SkipFolder(name, siblingNames) || (path.Length <= 3 && SkipAtDriveRoot(name)))) continue;
                     var child = Add(name, entry, dir);
                     if (dir) stack.Push((child, Path.Combine(path, name)));
                     if (start.Count >= MaxEntries) break;
