@@ -1,0 +1,136 @@
+# Release on push: every push to main works out the next version from the commit messages (Conventional Commits,
+# go-semantic-release), and if there is one, builds and tests on Windows and publishes a GitHub release with the
+# installer and the portable zip.
+#   fix: / perf:              → patch (1.1.0 → 1.1.1)
+#   feat:                     → minor (1.1.0 → 1.2.0)
+#   feat!: / BREAKING CHANGE  → major (1.1.0 → 2.0.0)
+#   docs:, test:, build:, chore: … on their own → no release
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One release at a time, in push order: each run sees the tag the one before it made.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    name: Next version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # all commits and tags
+          persist-credentials: false
+
+      - uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: ${{ runner.temp }}/semantic-release
+          key: semantic-release-${{ hashFiles('scripts/install-semantic-release.sh') }}
+      - run: bash scripts/install-semantic-release.sh "$RUNNER_TEMP/semantic-release"
+
+      - name: Work out the version and release notes (dry run, nothing is created here)
+        id: next
+        run: |
+          ln -sfn "$RUNNER_TEMP/semantic-release/.semrel" .semrel
+          "$RUNNER_TEMP/semantic-release/semantic-release" \
+            --provider git --provider-opt default_branch=main \
+            --dry --allow-no-changes --version-file --changelog release-notes.md
+          version="$(cat .version-unreleased 2>/dev/null || true)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ -n "$version" ]; then
+            echo "### Releasing $version" >> "$GITHUB_STEP_SUMMARY"
+            cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No release: no fix, perf or feat commits since the last one." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - if: steps.next.outputs.version != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: release-notes.md
+
+  build:
+    name: Build and test on Windows
+    needs: version
+    if: needs.version.outputs.version != ''
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Harper grammar checker (checked download)
+        shell: powershell
+        run: .\scripts\get-harper.ps1
+
+      - name: Inno Setup
+        shell: powershell
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --no-progress -y }
+
+      - name: Test, publish and make the installer
+        shell: powershell
+        run: .\build-release.ps1 -Version $env:VERSION
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: winspace
+          if-no-files-found: error
+          path: |
+            artifacts/WinSpace-Setup-${{ env.VERSION }}.exe
+            artifacts/WinSpace-${{ env.VERSION }}-portable.zip
+
+  publish:
+    name: Publish the GitHub release
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # creates the tag and the release
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: out
+          merge-multiple: true
+
+      - name: Release v${{ env.VERSION }}
+        run: |
+          cd out
+          {
+            cat release-notes.md
+            echo
+            echo "---"
+            echo "**Install:** run \`WinSpace-Setup-$VERSION.exe\` (installs for your account, no admin). Needs the"
+            echo "[.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0); setup tells you if it's missing."
+            echo "Or unzip \`WinSpace-$VERSION-portable.zip\` and run \`WinSpace.exe\`."
+            echo
+            echo "SHA-256:"
+            echo '```'
+            sha256sum "WinSpace-Setup-$VERSION.exe" "WinSpace-$VERSION-portable.zip"
+            echo '```'
+          } > notes.md
+          gh release create "v$VERSION" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "WinSpace $VERSION" --notes-file notes.md \
+            "WinSpace-Setup-$VERSION.exe" "WinSpace-$VERSION-portable.zip"

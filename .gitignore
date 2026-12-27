@@ -9,3 +9,8 @@ artifacts/
 # Harper grammar checker binary (62 MB): download the official Windows build of harper-ls v3.4.0
 # into src/WinSpace.App/Tools/ (see THIRD-PARTY-NOTICES.md). The build works without it; grammar checks are then off.
 src/WinSpace.App/Tools/harper-ls.exe
+
+# go-semantic-release (local runs)
+.semrel/
+.version-unreleased
+release-notes.md

@@ -119,7 +119,20 @@ Runs the tests, publishes a build for the .NET 10 Desktop Runtime (setup checks 
 - `WinSpace-Setup-<version>.exe`: installer for the current user (no admin), into `%LOCALAPPDATA%\Programs\WinSpace`, with a Start menu entry, optional desktop shortcut and optional start with Windows. Uninstall from Windows Settings → Apps; settings in `%USERPROFILE%\.winspace` are kept.
 - `WinSpace-<version>-portable.zip`: the same files, run `WinSpace.exe` from anywhere.
 
-The installer is about 20 MB. Needs the .NET 10 SDK and [Inno Setup 6](https://jrsoftware.org/isinfo.php). The version comes from `src\WinSpace.App\WinSpace.App.csproj` (or `-Version 1.2.0`).
+The installer is about 20 MB. Needs the .NET 10 SDK and [Inno Setup 6](https://jrsoftware.org/isinfo.php). Grammar checks need Harper: `.\scripts\get-harper.ps1` downloads the official build and checks it. The version comes from `src\WinSpace.App\WinSpace.App.csproj` (or `-Version 1.2.0`).
+
+### Releases on GitHub
+
+Every push to `main` runs [the release workflow](.github/workflows/release.yml). It reads the commit messages since the last release ([Conventional Commits](https://www.conventionalcommits.org/), with [go-semantic-release](https://github.com/go-semantic-release/semantic-release)) and, if any call for one, builds and tests on Windows and publishes a release with the installer, the zip and release notes:
+
+| Commit | Release |
+|---|---|
+| `fix:`, `perf:` | patch: 1.1.0 → 1.1.1 |
+| `feat:` | minor: 1.1.0 → 1.2.0 |
+| `feat!:` or a `BREAKING CHANGE:` footer | major: 1.1.0 → 2.0.0 |
+| `docs:`, `test:`, `build:`, `chore:`, `ci:`, `refactor:` alone | none |
+
+Every downloaded tool is pinned by checksum (`scripts/install-semantic-release.sh`, `scripts/get-harper.ps1`).
 
 ## License
 
