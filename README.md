@@ -119,7 +119,7 @@ Runs the tests, publishes a build for the .NET 10 Desktop Runtime (setup checks 
 - `WinSpace-Setup-<version>.exe`: installer for the current user (no admin), into `%LOCALAPPDATA%\Programs\WinSpace`, with a Start menu entry, optional desktop shortcut and optional start with Windows. Uninstall from Windows Settings → Apps; settings in `%USERPROFILE%\.winspace` are kept.
 - `WinSpace-<version>-portable.zip`: the same files, run `WinSpace.exe` from anywhere.
 
-The installer is about 20 MB. Needs the .NET 10 SDK and [Inno Setup 6](https://jrsoftware.org/isinfo.php). Grammar checks need Harper: `.\scripts\get-harper.ps1` downloads the official build and checks it. The version comes from `src\WinSpace.App\WinSpace.App.csproj` (or `-Version 1.2.0`).
+The installer is about 20 MB. Needs the .NET 10 SDK and [Inno Setup 6](https://jrsoftware.org/isinfo.php). Grammar checks need Harper: `.\scripts\get-harper.ps1` downloads the official build and checks it. The version comes from the latest release tag, e.g. `v1.2.0` (or pass `-Version 1.2.0`): you never edit it by hand.
 
 ### Releases on GitHub
 

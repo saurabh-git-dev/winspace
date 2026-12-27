@@ -4,7 +4,7 @@
   artifacts\WinSpace-Setup-<version>.exe (installer) and artifacts\WinSpace-<version>-portable.zip.
 
 .EXAMPLE
-  .\build-release.ps1              # version from src\WinSpace.App\WinSpace.App.csproj
+  .\build-release.ps1              # version from the latest release tag (v1.2.0 -> 1.2.0)
   .\build-release.ps1 -Version 1.2.0
   .\build-release.ps1 -SkipTests
 
@@ -24,7 +24,12 @@ $publish = Join-Path $artifacts 'publish'
 
 function Step($text) { Write-Host "`n== $text" -ForegroundColor Cyan }
 
-if (-not $Version) { $Version = ([xml](Get-Content $project)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1 }
+if (-not $Version) {
+    # Releases get their version from the workflow (go-semantic-release); a local build uses the latest release tag.
+    $tag = git -C $root describe --tags --abbrev=0 --match 'v[0-9]*' 2>$null
+    if (-not $tag) { throw 'No release tag (like v1.2.0) found: pass -Version 1.2.3.' }
+    $Version = "$tag".TrimStart('v')
+}
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "Version must look like 1.2.3, not '$Version'." }
 
 $iscc = @(

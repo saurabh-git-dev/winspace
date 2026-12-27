@@ -18,7 +18,8 @@
     <RootNamespace>WinSpace</RootNamespace>
     <AssemblyName>WinSpace</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.0.1</Version>
+    <!-- Development builds only. Releases get their version from the git tag (build-release.ps1, release workflow). -->
+    <Version>0.0.0</Version>
     <Product>WinSpace</Product>
     <Company>WinSpace</Company>
     <Description>WinSpace: quick bar, panel, screenshots, recording, search and spelling for Windows</Description>
