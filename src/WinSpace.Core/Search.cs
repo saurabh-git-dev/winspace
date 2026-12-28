@@ -28,6 +28,9 @@ public sealed record SearchItem(SearchKind Kind, string Name, string Path, Searc
     /// <summary>For apps from the Start menu: what to launch (a shortcut path or "shell:AppsFolder\…").</summary>
     public string? Target { get; init; }
 
+    /// <summary>A folder that is a git repository, so it can be opened as code.</summary>
+    public bool IsRepo { get; init; }
+
     public string Key => (Kind == SearchKind.App ? "app:" : "") + Path.TrimEnd('\\').ToLowerInvariant();
 }
 

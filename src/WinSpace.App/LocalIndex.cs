@@ -106,13 +106,17 @@ internal sealed class LocalIndex : IDisposable
     {
         IgnoreInaccessible = true,
         RecurseSubdirectories = false,
-        AttributesToSkip = FileAttributes.System | FileAttributes.Hidden | FileAttributes.ReparsePoint,
+        AttributesToSkip = FileAttributes.System | FileAttributes.ReparsePoint, // hidden ones are sorted out below
     };
 
+    /// <summary>A folder's entries, leaving out hidden ones except .git (which marks a git repository).</summary>
     private static IEnumerable<(string Name, bool IsDir)> List(string path)
     {
         foreach (var e in new DirectoryInfo(path).EnumerateFileSystemInfos("*", Options))
+        {
+            if ((e.Attributes & FileAttributes.Hidden) != 0 && !e.Name.Equals(".git", StringComparison.OrdinalIgnoreCase)) continue;
             yield return (e.Name, (e.Attributes & FileAttributes.Directory) != 0);
+        }
     }
 
     /// <summary>Notice new, deleted and renamed files, to rebuild a little later (never on every change).</summary>

@@ -371,6 +371,13 @@ public partial class QuickBarWindow : Window
         e.Handled = true;
     }
 
+    /// <summary>The code button on a git repository's row: opens it in VS Code and closes the menu.</summary>
+    private void Code_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: TileViewModel tile }) _controller.OpenInCodeFromMenu(tile, MenuSearch.Text);
+        e.Handled = true;
+    }
+
     private static bool InsideButton(DependencyObject? d)
     {
         for (; d is not null; d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))

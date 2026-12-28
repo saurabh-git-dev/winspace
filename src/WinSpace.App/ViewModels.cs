@@ -159,6 +159,11 @@ public sealed class TileViewModel : Observable
     /// <summary>What a click on the star does (set by the controller).</summary>
     public Action? ToggleFavorite { get; init; }
 
+    /// <summary>Opens a git repository in VS Code; null hides the button (not a repo, or already a code project).</summary>
+    public Action? OpenInCode { get; init; }
+
+    public bool HasCode => OpenInCode is not null;
+
     public string StatusText => IsMissing ? "not found" : !IsApp ? "" : IsRunning ? "running" : "start";
     public string StatusKey => IsMissing ? "DangerBrush" : IsRunning ? "RunningBrush" : "FaintTextBrush";
 

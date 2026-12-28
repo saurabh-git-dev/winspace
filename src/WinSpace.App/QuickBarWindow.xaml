@@ -193,6 +193,7 @@
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                   </Grid.ColumnDefinitions>
                   <Grid Width="16" Height="16" Margin="0,0,9,0" VerticalAlignment="Center">
                     <Image Source="{Binding Icon}" Width="16" Height="16" RenderOptions.BitmapScalingMode="HighQuality"/>
@@ -234,8 +235,27 @@
                                  VerticalAlignment="Center" Visibility="{Binding HasGitText, Converter={StaticResource BoolToVis}}"/>
                     </StackPanel>
                   </Border>
+                  <!-- Git repositories: open as code in VS Code, without saving the folder. -->
+                  <Button Grid.Column="5" Click="Code_Click" Focusable="False" Cursor="Hand" Margin="6,-4,-4,-4"
+                          Width="26" Height="24" ToolTip="Open in VS Code"
+                          Visibility="{Binding HasCode, Converter={StaticResource BoolToVis}}">
+                    <Button.Template>
+                      <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bg" Background="Transparent" CornerRadius="4">
+                          <TextBlock Text="&#xE943;" Style="{StaticResource IconText}" FontSize="13"
+                                     Foreground="{DynamicResource ProjectGlyphBrush}"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                          <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                          </Trigger>
+                        </ControlTemplate.Triggers>
+                      </ControlTemplate>
+                    </Button.Template>
+                  </Button>
                   <!-- Star: empty = not saved, yellow = saved folder, blue = code project. Each click moves one step. -->
-                  <Button Grid.Column="5" Click="Star_Click" Focusable="False" Cursor="Hand" Margin="6,-4,-4,-4"
+                  <Button Grid.Column="6" Click="Star_Click" Focusable="False" Cursor="Hand" Margin="6,-4,-4,-4"
                           Width="26" Height="24" ToolTip="{Binding StarTooltip}"
                           Visibility="{Binding HasStar, Converter={StaticResource BoolToVis}}">
                     <Button.Template>

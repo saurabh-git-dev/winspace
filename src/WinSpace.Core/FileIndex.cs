@@ -9,13 +9,14 @@ namespace WinSpace.Core;
 /// </summary>
 public sealed class FileIndex
 {
-    public const int FileVersion = 1;
+    public const int FileVersion = 2; // 2: remembers git repos
     public const int MaxEntries = 3_000_000;
 
     private readonly string _names;   // "\nname0\nname1\n…\n"
     private readonly int[] _start;     // where entry i's name starts in _names
     private readonly int[] _parent;    // parent entry, or -1 for a root (whose name is its full path)
     private readonly bool[] _isDir;
+    private readonly HashSet<int> _repos;  // folders with a .git inside: git repositories
 
     public int Count => _start.Length;
     public int Folders { get; }
@@ -23,8 +24,9 @@ public sealed class FileIndex
     public IReadOnlyList<string> Roots { get; }
     public DateTime BuiltUtc { get; }
 
-    private FileIndex(string names, int[] start, int[] parent, bool[] isDir, IReadOnlyList<string> roots, DateTime builtUtc)
+    private FileIndex(string names, int[] start, int[] parent, bool[] isDir, HashSet<int> repos, IReadOnlyList<string> roots, DateTime builtUtc)
     {
+        _repos = repos;
         _names = names;
         _start = start;
         _parent = parent;
@@ -34,13 +36,18 @@ public sealed class FileIndex
         Folders = isDir.Count(d => d);
     }
 
-    public static FileIndex Empty { get; } = new("\n", Array.Empty<int>(), Array.Empty<int>(), Array.Empty<bool>(), Array.Empty<string>(), DateTime.MinValue);
+    public static FileIndex Empty { get; } = new("\n", Array.Empty<int>(), Array.Empty<int>(), Array.Empty<bool>(), new HashSet<int>(), Array.Empty<string>(), DateTime.MinValue);
 
     public string Name(int i) => _names.Substring(_start[i], End(i) - _start[i]);
 
     private int End(int i) => (i + 1 < _start.Length ? _start[i + 1] : _names.Length) - 1;
 
     public bool IsDir(int i) => _isDir[i];
+
+    /// <summary>Whether folder <paramref name="i"/> is a git repository (it holds a .git folder or file).</summary>
+    public bool IsRepo(int i) => _repos.Contains(i);
+
+    public int Repos => _repos.Count;
 
     public string FullPath(int i)
     {
@@ -118,7 +125,8 @@ public sealed class FileIndex
         }
 
         return hits.OrderBy(h => h.Score).Take(max)
-            .Select(h => new SearchItem(_isDir[h.Entry] ? SearchKind.Folder : SearchKind.File, Name(h.Entry), FullPath(h.Entry), SearchSource.Local))
+            .Select(h => new SearchItem(_isDir[h.Entry] ? SearchKind.Folder : SearchKind.File, Name(h.Entry), FullPath(h.Entry), SearchSource.Local)
+                { IsRepo = _repos.Contains(h.Entry) })
             .ToList();
     }
 
@@ -208,6 +216,7 @@ public sealed class FileIndex
         var parent = new List<int>();
         var isDir = new List<bool>();
         var rootList = new List<string>();
+        var repos = new HashSet<int>();
 
         int Add(string name, int par, bool dir)
         {
@@ -237,8 +246,10 @@ public sealed class FileIndex
                     continue; // unreadable folder
                 }
                 var siblingNames = children.Select(c => c.Name).ToList();
+                if (siblingNames.Contains(".git", StringComparer.OrdinalIgnoreCase)) repos.Add(entry); // folder or worktree file
                 foreach (var (name, dir) in children)
                 {
+                    if (name.Equals(".git", StringComparison.OrdinalIgnoreCase)) continue; // git's own: never a result
                     if (dir && (SkipFolder(name, siblingNames) || (path.Length <= 3 && SkipAtDriveRoot(name)))) continue;
                     var child = Add(name, entry, dir);
                     if (dir) stack.Push((child, Path.Combine(path, name)));
@@ -248,7 +259,7 @@ public sealed class FileIndex
         }
         return Make();
 
-        FileIndex Make() => new(names.ToString(), start.ToArray(), parent.ToArray(), isDir.ToArray(), rootList, DateTime.UtcNow);
+        FileIndex Make() => new(names.ToString(), start.ToArray(), parent.ToArray(), isDir.ToArray(), repos, rootList, DateTime.UtcNow);
     }
 
     /// <summary>Roots without duplicates or ones inside another root.</summary>
@@ -281,6 +292,8 @@ public sealed class FileIndex
                 w.Write(_parent[i]);
                 w.Write(_isDir[i]);
             }
+            w.Write(_repos.Count);
+            foreach (var repo in _repos) w.Write(repo);
         }
         File.Move(tmp, file, overwrite: true);
     }
@@ -308,7 +321,13 @@ public sealed class FileIndex
                 parent[i] = r.ReadInt32();
                 isDir[i] = r.ReadBoolean();
             }
-            return new FileIndex(names, start, parent, isDir, roots, built);
+            var repos = new HashSet<int>();
+            for (var n = r.ReadInt32(); n > 0; n--)
+            {
+                var repo = r.ReadInt32();
+                if (repo >= 0 && repo < count) repos.Add(repo);
+            }
+            return new FileIndex(names, start, parent, isDir, repos, roots, built);
         }
         catch (Exception)
         {

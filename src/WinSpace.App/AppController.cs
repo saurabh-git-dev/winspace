@@ -467,6 +467,7 @@ public sealed class AppController : Observable, IDisposable
             {
                 Icon = saved.Icon, Path = saved.Path, Group = saved.Group, Section = section, GlyphKey = saved.GlyphKey,
                 Search = item, Git = _gitWatcher?.Cached(saved.Path) ?? saved.Git, ToggleFavorite = toggle, Favorite = state,
+                OpenInCode = !saved.IsProject && (saved.Git is not null || IsRepo(item)) ? () => OpenInCode(item.Path) : null,
             };
             return tile;
         }
@@ -485,9 +486,49 @@ public sealed class AppController : Observable, IDisposable
             Search = item,
             ToggleFavorite = toggle,
             Favorite = state,
+            OpenInCode = IsRepo(item) ? () => OpenInCode(item.Path) : null,
         };
         return tile;
     }
+
+    /// <summary>
+    /// A folder result that is a git repository. The drive index already knows; a folder from elsewhere
+    /// (Windows Search, recent) is checked on disk, local drives only so a slow network share never stalls typing.
+    /// </summary>
+    private static bool IsRepo(SearchItem item)
+    {
+        if (item.Kind is not (SearchKind.Folder or SearchKind.Project)) return false;
+        if (item.IsRepo) return true;
+        if (item.Source == SearchSource.Local || item.Path.StartsWith(@"\\", StringComparison.Ordinal)) return false;
+        try
+        {
+            var git = Path.Combine(item.Path, ".git");
+            return Directory.Exists(git) || File.Exists(git);
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>The code button on a search row: open the repository in VS Code.</summary>
+    public void OpenInCodeFromMenu(TileViewModel tile, string query)
+    {
+        if (tile.Search is { } item) _search?.RecordPick(item, query);
+        _quick?.Dismiss();
+        try
+        {
+            tile.OpenInCode?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex);
+            Notify($"Could not open {tile.Name} in VS Code", ex.Message);
+        }
+    }
+
+    private void OpenInCode(string folder) =>
+        Launch(new LaunchItem { Kind = ItemKind.Project, Name = Path.GetFileName(folder.TrimEnd('\\')), Path = folder }, inFront: true);
 
     /// <summary>The star: moves the folder one step and saves; the panel and menus pick it up on reload.</summary>
     private void ToggleFavorite(SearchItem item, TileViewModel tile)
