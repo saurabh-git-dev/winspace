@@ -206,7 +206,7 @@ public partial class App : Application
             var area = RecordingMath.Fit(new PixelRect(screen.Width / 4, screen.Height / 4, screen.Width / 2, screen.Height / 2), screen.Width, screen.Height);
             // The real controls, Ready first and then started, so a mistake in building them shows up here.
             var screenRect = new PixelRect(screen.X, screen.Y, screen.Width, screen.Height);
-            var hud = new RecordingHud(() => { }, () => { }, () => { }, (_, _) => { },
+            var hud = new RecordingHud(() => { }, () => { }, () => { }, (_, _) => { }, () => true,
                 new PixelRect(screen.X + area.X, screen.Y + area.Y, area.Width, area.Height), screenRect, followMouse: true,
                 micOn: false, speakersOn: false, recordKey: "Ctrl+Alt+X", label: "Area · Display 1");
             hud.Show();
@@ -219,15 +219,16 @@ public partial class App : Application
             await System.Threading.Tasks.Task.Delay(200);
             Native.GetWindowRect(hudHandle, out hr);
             Log.Info($"record test: recording controls at {hr.Left},{hr.Top} size {hr.Right - hr.Left}×{hr.Bottom - hr.Top}");
-            // Sound on for the first half, then a pause of a second (left out of the video).
+            // Sound on for the first half (unless --no-sound), then a pause of a second (left out of the video).
             var notes = "";
-            try { recorder.SetSpeakers(true); } catch (Exception ex) { notes += " speakers: " + ex.Message; }
-            try { recorder.SetMic(true); } catch (Exception ex) { notes += " mic: " + ex.Message; }
+            var sound = Array.IndexOf(Environment.GetCommandLineArgs(), "--no-sound") < 0;
+            if (sound) try { recorder.SetSpeakers(true); } catch (Exception ex) { notes += " speakers: " + ex.Message; }
+            if (sound) try { recorder.SetMic(true); } catch (Exception ex) { notes += " mic: " + ex.Message; }
             await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(seconds / 2.0));
             recorder.Pause();
             await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(1));
             recorder.Resume();
-            recorder.SetMic(false);
+            if (sound) recorder.SetMic(false);
             await System.Threading.Tasks.Task.Delay(TimeSpan.FromSeconds(seconds / 2.0));
             hud.Close();
             await recorder.StopAsync();

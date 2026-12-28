@@ -568,6 +568,7 @@ public partial class SettingsWindow : Window
             Row("Show the mouse pointer", null, Switch(_c.Recording.ShowCursor, v => _c.Recording.ShowCursor = v)),
             Row("Start with the microphone on", "Off: switch it on from the timer while recording.", Switch(_c.Recording.Microphone, v => _c.Recording.Microphone = v)),
             Row("Start with PC sound on", "What your speakers play. Off: switch it on from the timer.", Switch(_c.Recording.SystemSound, v => _c.Recording.SystemSound = v)),
+            Row("Ask before turning on mic or PC sound", "Clicking the mic or sound button on the recording controls asks first. The question never shows in the recording.", Switch(_c.Recording.ConfirmSound, v => _c.Recording.ConfirmSound = v)),
             Row("Copy to clipboard", "The MP4 file, ready to paste into a chat or folder.", Switch(_c.Recording.CopyToClipboard, v => _c.Recording.CopyToClipboard = v)),
             Row("Show a card after each one", "It drops in at the top of the screen to play, copy or find the video, then goes away.",
                 Switch(_c.Recording.ShowChip, v => _c.Recording.ShowChip = v)),

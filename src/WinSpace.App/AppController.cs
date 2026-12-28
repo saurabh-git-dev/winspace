@@ -147,7 +147,7 @@ public sealed class AppController : Observable, IDisposable
         if (PanelPinned) _panel.PinOnTop();
         else if (Config.ShowPanelOnDesktop) _panel.ShowOnDesktop();
         if (QuickBarPinned) _quick.ShowAtCursor(activate: false); // pinned: back at its spot, without taking focus
-        Notify("WinSpace is running", $"{QuickBarKeys} opens the quick bar; do it again for everything.");
+        // No "WinSpace is running" notification: it starts quietly; the tray icon shows it's there.
     }
 
     public void Dispose()
@@ -1362,7 +1362,7 @@ public sealed class AppController : Observable, IDisposable
                 RememberArea(Displays().Select(d => d.Bounds).ToList(), target.Absolute); // "Last area" right away, Start or not
             }
             _ready = target;
-            _recordHud = new RecordingHud(StartReadyRecording, () => StopRecording(false), CancelOrDiscardRecording, Notify,
+            _recordHud = new RecordingHud(StartReadyRecording, () => StopRecording(false), CancelOrDiscardRecording, Notify, () => Config.Recording.ConfirmSound,
                 target.HudArea, target.Screen, followMouse: target.Mode == RecordMode.Area,
                 Config.Recording.Microphone, Config.Recording.SystemSound, Config.Hotkeys.Record, target.Label);
             _recordHud.Show();

@@ -30,6 +30,9 @@ public sealed class RecordingConfig
     /// <summary>Start recordings with the PC's own sound (what the speakers play) on. Off by default.</summary>
     public bool SystemSound { get; set; }
 
+    /// <summary>Turning the microphone or PC sound on while recording asks first (the question stays out of the recording).</summary>
+    public bool ConfirmSound { get; set; } = true;
+
     /// <summary>Recordings older than this many days are deleted. 0 keeps them forever.</summary>
     public int KeepDays { get; set; } = 7;
 

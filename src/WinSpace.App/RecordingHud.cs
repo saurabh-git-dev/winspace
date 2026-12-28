@@ -42,12 +42,14 @@ internal sealed class RecordingHud : Window
     private readonly Button _pause;
     private readonly Button _mic;
     private readonly Button _speakers;
+    private readonly Func<bool> _confirmSound;
+    private bool _asking;
     private IntPtr _hwnd;
     private bool _vertical;
     private (HudEdge Edge, int Along)? _lastEdge;
     private int _ticks;
 
-    public RecordingHud(Action start, Action stop, Action discard, Action<string, string> notify,
+    public RecordingHud(Action start, Action stop, Action discard, Action<string, string> notify, Func<bool> confirmSound,
         PixelRect area, PixelRect screen, bool followMouse, bool micOn, bool speakersOn, string recordKey, string label)
     {
         _label.Text = label;
@@ -55,6 +57,7 @@ internal sealed class RecordingHud : Window
         _micWanted = micOn;
         _speakersWanted = speakersOn;
         _notify = notify;
+        _confirmSound = confirmSound;
         _area = area;
         _screen = screen;
         _followMouse = followMouse;
@@ -80,8 +83,8 @@ internal sealed class RecordingHud : Window
         _stop = IconButton("\uE71A", $"Stop and save ({recordKey})", stop);
         Glyph(_stop).Foreground = Red;
         _discard = IconButton("\uE711", "Cancel", discard);
-        _mic = IconButton("\uE720", "", () => ToggleSound(mic: true));
-        _speakers = IconButton("\uE767", "", () => ToggleSound(mic: false));
+        _mic = IconButton("\uE720", "", () => SoundClicked(mic: true));
+        _speakers = IconButton("\uE767", "", () => SoundClicked(mic: false));
         foreach (var d in _dividers) d.Fill = (Brush)Application.Current.FindResource("StrokeBrush");
 
         _row = new StackPanel
@@ -212,6 +215,28 @@ internal sealed class RecordingHud : Window
         if (_recorder.IsPaused) _recorder.Resume();
         else _recorder.Pause();
         Update();
+    }
+
+    /// <summary>A click on mic or PC sound: turning one on asks first when that's switched on in Settings.</summary>
+    private async void SoundClicked(bool mic)
+    {
+        if (_asking) return;
+        var turningOn = mic ? !MicOn : !SpeakersOn;
+        if (turningOn && _confirmSound())
+        {
+            _asking = true;
+            try
+            {
+                Native.GetWindowRect(_hwnd, out var r);
+                if (!await SoundConfirm.AskAsync(mic, new Rect(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top))) return;
+            }
+            finally
+            {
+                _asking = false;
+            }
+            if (!IsVisible || (mic ? MicOn : SpeakersOn)) return; // stopped, or already on, while the box was up
+        }
+        ToggleSound(mic);
     }
 
     private void ToggleSound(bool mic)
