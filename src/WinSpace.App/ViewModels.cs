@@ -164,6 +164,11 @@ public sealed class TileViewModel : Observable
 
     public bool HasCode => OpenInCode is not null;
 
+    /// <summary>VS Code's own icon for that button; null falls back to a code glyph.</summary>
+    public ImageSource? CodeIcon { get; init; }
+
+    public bool ShowCodeGlyph => CodeIcon is null;
+
     public string StatusText => IsMissing ? "not found" : !IsApp ? "" : IsRunning ? "running" : "start";
     public string StatusKey => IsMissing ? "DangerBrush" : IsRunning ? "RunningBrush" : "FaintTextBrush";
 

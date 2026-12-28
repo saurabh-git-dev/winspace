@@ -468,6 +468,7 @@ public sealed class AppController : Observable, IDisposable
                 Icon = saved.Icon, Path = saved.Path, Group = saved.Group, Section = section, GlyphKey = saved.GlyphKey,
                 Search = item, Git = _gitWatcher?.Cached(saved.Path) ?? saved.Git, ToggleFavorite = toggle, Favorite = state,
                 OpenInCode = !saved.IsProject && (saved.Git is not null || IsRepo(item)) ? () => OpenInCode(item.Path) : null,
+                CodeIcon = VsCodeIcon,
             };
             return tile;
         }
@@ -487,6 +488,7 @@ public sealed class AppController : Observable, IDisposable
             ToggleFavorite = toggle,
             Favorite = state,
             OpenInCode = IsRepo(item) ? () => OpenInCode(item.Path) : null,
+            CodeIcon = VsCodeIcon,
         };
         return tile;
     }
@@ -508,6 +510,24 @@ public sealed class AppController : Observable, IDisposable
         catch (Exception)
         {
             return false;
+        }
+    }
+
+    private ImageSource? _vsCodeIcon;
+    private string? _vsCodeIconFor;
+
+    /// <summary>VS Code's own app icon for the code button, read once from the installed Code.exe.</summary>
+    private ImageSource? VsCodeIcon
+    {
+        get
+        {
+            if (_vsCode is null || !Path.IsPathRooted(_vsCode)) return null;
+            if (_vsCodeIconFor != _vsCode)
+            {
+                _vsCodeIconFor = _vsCode;
+                _vsCodeIcon = ShellIcon.For(_vsCode, isFile: true);
+            }
+            return _vsCodeIcon;
         }
     }
 

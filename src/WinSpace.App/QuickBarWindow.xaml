@@ -242,9 +242,12 @@
                     <Button.Template>
                       <ControlTemplate TargetType="Button">
                         <Border x:Name="Bg" Background="Transparent" CornerRadius="4">
-                          <TextBlock Text="&#xE943;" Style="{StaticResource IconText}" FontSize="13"
-                                     Foreground="{DynamicResource ProjectGlyphBrush}"
-                                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                          <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Image Source="{Binding CodeIcon}" Width="16" Height="16" RenderOptions.BitmapScalingMode="HighQuality"/>
+                            <TextBlock Text="&#xE943;" Style="{StaticResource IconText}" FontSize="13"
+                                       Foreground="{DynamicResource ProjectGlyphBrush}"
+                                       Visibility="{Binding ShowCodeGlyph, Converter={StaticResource BoolToVis}}"/>
+                          </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
                           <Trigger Property="IsMouseOver" Value="True">
