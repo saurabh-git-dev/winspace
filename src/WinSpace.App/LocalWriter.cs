@@ -15,8 +15,9 @@ using WinSpace.Core;
 namespace WinSpace;
 
 /// <summary>
-/// "Improve writing" (trial): runs the small writing model on the CPU. Nothing is loaded until the first
-/// Improve click; the model leaves memory again after a minute without use. Text never leaves this PC:
+/// "Improve writing": runs the small writing model on the CPU. Nothing is loaded until the first
+/// Improve click (or, set to "Always", shortly after start); the model leaves memory once it has gone unused
+/// for the time chosen in Settings, or at once when the feature is switched off. Text never leaves this PC:
 /// the only network use is the one-time model download, checked against a pinned checksum.
 /// </summary>
 internal static class LocalWriter
@@ -29,6 +30,55 @@ internal static class LocalWriter
     private static bool _nativeConfigured;
     private static Task? _download;
     private static CancellationTokenSource? _downloadCancel;
+    private static bool _enabled = true;
+    private static TimeSpan? _keep = Writer.KeepLoaded(10);
+    private static bool _preloading;
+
+    /// <summary>Applies the settings: off frees the model now; the keep time applies from now on.</summary>
+    public static void Configure(bool enabled, int keepMinutes)
+    {
+        _enabled = enabled;
+        _keep = Writer.KeepLoaded(keepMinutes);
+        if (!enabled)
+        {
+            Unload();
+            return;
+        }
+        if (_weights is not null) ScheduleUnload();
+        else if (_keep is null) PreloadSoon();
+    }
+
+    /// <summary>"Always": load in the background a little after start, so the first Improve is quick too.</summary>
+    private static async void PreloadSoon()
+    {
+        if (_preloading || !IsDownloaded) return;
+        _preloading = true;
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(20));
+            if (!_enabled || _keep is not null || _weights is not null || !IsDownloaded) return;
+            await Gate.WaitAsync();
+            try
+            {
+                if (_weights is not null || !_enabled) return;
+                var sw = Stopwatch.StartNew();
+                await Task.Run(Load);
+                Log.Info($"improve: model loaded to stay ({sw.ElapsedMilliseconds} ms)");
+            }
+            finally
+            {
+                Gate.Release();
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex);
+        }
+        finally
+        {
+            _preloading = false;
+        }
+    }
 
     public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinSpace", "models");
     public static string ModelPath => Path.Combine(Folder, Writer.ModelFile);
@@ -133,8 +183,9 @@ internal static class LocalWriter
         }
         finally
         {
-            ScheduleUnload();
             Gate.Release();
+            if (_enabled) ScheduleUnload();
+            else Unload();
         }
     }
 
@@ -154,7 +205,8 @@ internal static class LocalWriter
     private static void ScheduleUnload()
     {
         _unloadTimer ??= new Timer(_ => Unload());
-        _unloadTimer.Change(Writer.UnloadAfter, Timeout.InfiniteTimeSpan);
+        if (_keep is { } keep) _unloadTimer.Change(keep, Timeout.InfiniteTimeSpan);
+        else _unloadTimer.Change(Timeout.Infinite, Timeout.Infinite); // "Always"
     }
 
     /// <summary>Frees the model's memory (about 1.2 GB). A rewrite under way keeps it; that rewrite schedules this again.</summary>

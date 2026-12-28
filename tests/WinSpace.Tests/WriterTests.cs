@@ -173,8 +173,56 @@ public class ReviewRewriteTests
     }
 
     [Fact]
-    public void Improve_is_on_by_default()
+    public void Improve_is_on_by_default_and_keeps_the_model_ten_minutes()
     {
         Assert.True(new SpellingConfig().Improve);
+        Assert.Equal(10, new SpellingConfig().ImproveKeepMinutes);
+    }
+
+    [Theory]
+    [InlineData(1, 1.0)]
+    [InlineData(10, 10.0)]
+    [InlineData(60, 60.0)]
+    [InlineData(100_000, 1440.0)]
+    public void Keep_loaded_minutes(int minutes, double expected)
+    {
+        Assert.Equal(TimeSpan.FromMinutes(expected), Writer.KeepLoaded(minutes));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    public void Zero_or_less_keeps_it_loaded_always(int minutes)
+    {
+        Assert.Null(Writer.KeepLoaded(minutes));
+    }
+
+    [Theory]
+    [InlineData(0, "Always")]
+    [InlineData(1, "1 minute")]
+    [InlineData(10, "10 minutes")]
+    [InlineData(60, "1 hour")]
+    [InlineData(120, "2 hours")]
+    [InlineData(90, "90 minutes")]
+    public void Keep_labels(int minutes, string label)
+    {
+        Assert.Equal(label, Writer.KeepLabel(minutes));
+    }
+
+    [Fact]
+    public void Keep_choices_end_with_always()
+    {
+        Assert.Equal(new[] { 1, 10, 60, 0 }, Writer.KeepChoices);
+    }
+
+    [Fact]
+    public void Keep_minutes_survive_a_save()
+    {
+        var c = new AppConfig();
+        c.Spelling.ImproveKeepMinutes = 0;
+        c.Spelling.Improve = false;
+        var back = System.Text.Json.JsonSerializer.Deserialize<AppConfig>(System.Text.Json.JsonSerializer.Serialize(c, ConfigStore.Options), ConfigStore.Options)!;
+        Assert.Equal(0, back.Spelling.ImproveKeepMinutes);
+        Assert.False(back.Spelling.Improve);
     }
 }

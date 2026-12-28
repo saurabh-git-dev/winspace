@@ -32,7 +32,7 @@ Harper v3.4.0 by Automattic, https://github.com/Automattic/harper, licensed unde
 `harper-ls-x86_64-pc-windows-msvc.zip` (SHA-256 07b1eed553827cc98483b7fc15da018ee76bd357b977ab04f3c07d9de820ede9)
 from the project's GitHub releases. WinSpace runs it as a hidden helper process over standard input/output.
 
-## LLamaSharp and llama.cpp (Improve writing, trial)
+## LLamaSharp and llama.cpp (Improve writing)
 
 `runtimes/win-x64/native/*` and `LLamaSharp.dll`
 

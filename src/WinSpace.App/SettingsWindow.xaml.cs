@@ -595,8 +595,11 @@ public partial class SettingsWindow : Window
             Card(
                 Row("Language", "For the Windows spell checker.", Combo(languages, s.Language, v => s.Language = v, 220)),
                 Row("Grammar checks", "Uses Harper, offline: a/an, their/there, repeated words and more.", Switch(s.Grammar, v => s.Grammar = v)),
-                Row("Improve writing (trial)", "An Improve button on the review card: a small model rewrites your text on this PC. It loads only when you click Improve and leaves memory a minute later.",
+                Row("Improve writing", "An Improve button on the review card: a small model rewrites your text on this PC. Off: no button, and the model leaves memory.",
                     Switch(s.Improve, v => s.Improve = v)),
+                Row("Keep the writing model loaded", "About 1.2 GB of memory while loaded, no CPU while idle. Longer means no 1-second wait to load it; Always loads it shortly after WinSpace starts.",
+                    Combo(Writer.KeepChoices.Select(m => (m.ToString(), Writer.KeepLabel(m))).Append(Writer.KeepChoices.Contains(s.ImproveKeepMinutes) ? default : (s.ImproveKeepMinutes.ToString(), Writer.KeepLabel(s.ImproveKeepMinutes))).Where(o => o.Item1 is not null),
+                        s.ImproveKeepMinutes.ToString(), v => s.ImproveKeepMinutes = int.Parse(v), 160)),
                 Row("Writing model", LocalWriter.IsDownloaded ? $"Qwen2.5 1.5B, {Writer.SizeText}, downloaded." : LocalWriter.IsDownloading ? "Downloading…" : $"Not downloaded. The first Improve asks before downloading it ({Writer.SizeText}).",
                     LocalWriter.IsDownloaded ? Pill("Delete", () => { LocalWriter.Delete(); Refresh(); }) : new FrameworkElement()),
                 Row("Badge on text boxes", "A small counter on the box you're typing in. Click it to review the whole box.", Switch(s.Badge, v => s.Badge = v)),

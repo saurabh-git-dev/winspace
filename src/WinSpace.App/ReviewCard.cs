@@ -194,7 +194,6 @@ internal sealed class ReviewCard : Window
         if (_writing == Writing.Shown)
         {
             _title.Text = "Improved";
-            Count("trial", Grey);
             return;
         }
         _title.Text = _model.Items.Count == 0 ? "No mistakes found" : "Review fixes";
@@ -349,7 +348,7 @@ internal sealed class ReviewCard : Window
                 _detail.Children.Add(new ProgressBar { Height = 4, IsIndeterminate = true, Margin = new Thickness(2, 0, 2, 8), Foreground = (Brush)res["AccentBrush"], Background = (Brush)res["CardBrush"], BorderThickness = new Thickness(0) });
                 break;
             case Writing.Shown:
-                _detail.Children.Add(Line("A suggested rewrite (trial). Read it before you use it: it can change what you meant."));
+                _detail.Children.Add(Line("A suggested rewrite. Read it before you use it: it can change what you meant."));
                 break;
             case Writing.Failed:
                 _detail.Children.Add(Line(_writingError, new SolidColorBrush(Amber)));

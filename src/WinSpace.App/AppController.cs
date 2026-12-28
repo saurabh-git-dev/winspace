@@ -181,6 +181,7 @@ public sealed class AppController : Observable, IDisposable
         _hover.Configure(Config.Spelling);
         _badge ??= new FieldBadgeWatcher(() => Config, _spell, SaveBadgeOffset);
         _badge.Configure(Config.Spelling);
+        if (!_demo) LocalWriter.Configure(Config.Spelling.Improve, Config.Spelling.ImproveKeepMinutes);
         _search?.Local.RootsMayHaveChanged();
         Raise(nameof(QuickBarPinned));
         Raise(nameof(PanelPinned));

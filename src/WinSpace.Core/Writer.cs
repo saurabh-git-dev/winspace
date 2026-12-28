@@ -16,8 +16,21 @@ public static partial class Writer
     /// <summary>Longer text takes too long on a CPU; fix a part at a time.</summary>
     public const int MaxChars = 2000;
 
-    /// <summary>The model leaves memory once it hasn't been used for this long.</summary>
-    public static readonly TimeSpan UnloadAfter = TimeSpan.FromSeconds(60);
+    /// <summary>The choices for how long the model stays in memory after its last use, in minutes (0 = always).</summary>
+    public static readonly IReadOnlyList<int> KeepChoices = new[] { 1, 10, 60, 0 };
+
+    /// <summary>How long the model stays loaded after its last use; null = always.</summary>
+    public static TimeSpan? KeepLoaded(int minutes) => minutes <= 0 ? null : TimeSpan.FromMinutes(Math.Min(minutes, 24 * 60));
+
+    public static string KeepLabel(int minutes) => minutes switch
+    {
+        <= 0 => "Always",
+        1 => "1 minute",
+        < 60 => $"{minutes} minutes",
+        60 => "1 hour",
+        _ when minutes % 60 == 0 => $"{minutes / 60} hours",
+        _ => $"{minutes} minutes",
+    };
 
     /// <summary>The model's end-of-turn marker.</summary>
     public const string Stop = "<|im_end|>";
