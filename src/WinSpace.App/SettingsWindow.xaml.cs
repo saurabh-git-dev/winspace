@@ -309,7 +309,10 @@ public partial class SettingsWindow : Window
         {
             title.Text = (adding ? "Add " : "Edit ") + draft.Kind switch
             {
-                ItemKind.Project => "project", ItemKind.Folder => "folder", ItemKind.App => "app", _ => "web link",
+                ItemKind.Project => "project",
+                ItemKind.Folder => "folder",
+                ItemKind.App => "app",
+                _ => "web link",
             };
             titleIcon.Content = TypeIcon(draft);
             host.Content = ItemEditor(draft, Rebuild, dialog);

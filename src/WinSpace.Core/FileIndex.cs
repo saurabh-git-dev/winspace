@@ -125,8 +125,7 @@ public sealed class FileIndex
         }
 
         return hits.OrderBy(h => h.Score).Take(max)
-            .Select(h => new SearchItem(_isDir[h.Entry] ? SearchKind.Folder : SearchKind.File, Name(h.Entry), FullPath(h.Entry), SearchSource.Local)
-                { IsRepo = _repos.Contains(h.Entry) })
+            .Select(h => new SearchItem(_isDir[h.Entry] ? SearchKind.Folder : SearchKind.File, Name(h.Entry), FullPath(h.Entry), SearchSource.Local) { IsRepo = _repos.Contains(h.Entry) })
             .ToList();
     }
 
