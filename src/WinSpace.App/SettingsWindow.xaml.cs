@@ -591,7 +591,14 @@ public partial class SettingsWindow : Window
         if (!languages.Any(l => l.Item1 == s.Language)) languages.Add((s.Language, s.Language));
 
         var typos = TextArea(LineLists.FormatTypos(s.Typos), v => s.Typos = LineLists.ParseTypos(v, out _badTypos), 120);
-        return Page("Spelling & grammar", "How WinSpace checks what you type.",
+        var master = Card(
+            Row("Spelling & grammar", s.Enabled
+                    ? "Hover fixes, the text-box badge, the fix key, grammar and Improve writing."
+                    : "Off: no hover, no badge, no grammar helper, no writing model, and the fix key is left to other apps.",
+                Switch(s.Enabled, v => { s.Enabled = v; Refresh(); })));
+        var rest = new StackPanel { IsEnabled = s.Enabled, Opacity = s.Enabled ? 1 : 0.45 };
+        foreach (var part in new FrameworkElement[]
+        {
             Card(
                 Row("Language", "For the Windows spell checker.", Combo(languages, s.Language, v => s.Language = v, 220)),
                 Row("Grammar checks", "Uses Harper, offline: a/an, their/there, repeated words and more.", Switch(s.Grammar, v => s.Grammar = v)),
@@ -614,7 +621,9 @@ public partial class SettingsWindow : Window
             Section("Apps where spelling fixes are off", "Process names, one per line: terminals and password managers."),
             TextArea(LineLists.FormatWords(s.ExcludedApps), v => s.ExcludedApps = LineLists.ParseWords(v), 90),
             Section("Apps that always count as typing", "Editors that don't report their text to Windows (process names). The fix key always fixes spelling there; the badge and hover stay off."),
-            TextArea(LineLists.FormatWords(s.TextApps), v => s.TextApps = LineLists.ParseWords(v), 70));
+            TextArea(LineLists.FormatWords(s.TextApps), v => s.TextApps = LineLists.ParseWords(v), 70),
+        }) rest.Children.Add(part);
+        return Page("Spelling & grammar", "How WinSpace checks what you type.", master, rest);
     }
 
     // ------------------------------------------------------------------ building blocks

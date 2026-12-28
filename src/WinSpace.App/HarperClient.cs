@@ -243,7 +243,8 @@ internal sealed class HarperClient : IDisposable
         }
     }
 
-    private void Stop()
+    /// <summary>Ends the helper process; the next check starts it again.</summary>
+    public void Stop()
     {
         try
         {

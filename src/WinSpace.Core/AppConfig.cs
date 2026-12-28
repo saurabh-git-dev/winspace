@@ -157,6 +157,28 @@ public sealed class HotkeyConfig
 
 public sealed class SpellingConfig
 {
+    /// <summary>
+    /// The whole feature: off means no hover, no badge, no fix key, no grammar helper and no writing model.
+    /// The settings below are kept for when it comes back on.
+    /// </summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>Hover suggestions are on (needs the feature on).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HoverOn => Enabled && HoverCheck;
+
+    /// <summary>The text-box badge is on (needs the feature on).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool BadgeOn => Enabled && Badge;
+
+    /// <summary>Grammar checks run (needs the feature on).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool GrammarOn => Enabled && Grammar;
+
+    /// <summary>Improve writing is available (needs the feature on).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool ImproveOn => Enabled && Improve;
+
     /// <summary>Language tag for the Windows spell checker, e.g. "en-US" or "en-GB".</summary>
     public string Language { get; set; } = "en-US";
 

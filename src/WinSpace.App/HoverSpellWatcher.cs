@@ -48,7 +48,7 @@ internal sealed class HoverSpellWatcher : IDisposable
     public void Configure(SpellingConfig spelling)
     {
         _tracker.DelayMs = spelling.HoverDelayMs;
-        _enabled = spelling.HoverCheck;
+        _enabled = spelling.HoverOn;
         if (!_enabled) _ui.BeginInvoke(Hide);
         if (_enabled && _thread is null)
         {

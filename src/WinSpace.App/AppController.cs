@@ -181,7 +181,7 @@ public sealed class AppController : Observable, IDisposable
         _hover.Configure(Config.Spelling);
         _badge ??= new FieldBadgeWatcher(() => Config, _spell, SaveBadgeOffset);
         _badge.Configure(Config.Spelling);
-        if (!_demo) LocalWriter.Configure(Config.Spelling.Improve, Config.Spelling.ImproveKeepMinutes);
+        if (!_demo) LocalWriter.Configure(Config.Spelling.ImproveOn, Config.Spelling.ImproveKeepMinutes);
         _search?.Local.RootsMayHaveChanged();
         Raise(nameof(QuickBarPinned));
         Raise(nameof(PanelPinned));
@@ -817,6 +817,7 @@ public sealed class AppController : Observable, IDisposable
 
     public void FixSpelling()
     {
+        if (!Config.Spelling.Enabled) return; // turned off in Settings
         if (_spell is not null) _ = _spell.FixAsync();
     }
 
@@ -1611,8 +1612,10 @@ public sealed class AppController : Observable, IDisposable
         if (!_hotkeys.Register(Config.Hotkeys.QuickBar, ToggleFromHotkey)) failed.Add(Config.Hotkeys.QuickBar);
         foreach (var keys in HotkeyParser.SplitList(Config.Hotkeys.Screenshot))
             if (!_hotkeys.Register(keys, StartCapture)) failed.Add(keys);
-        foreach (var keys in HotkeyParser.SplitList(Config.Hotkeys.FixSpelling))
-            if (!_hotkeys.Register(keys, FixSpellingOrScreenshot)) failed.Add(keys);
+        // With spelling off the fix key isn't taken at all, so apps keep it (Ctrl+Shift+Z is redo in many).
+        if (Config.Spelling.Enabled)
+            foreach (var keys in HotkeyParser.SplitList(Config.Hotkeys.FixSpelling))
+                if (!_hotkeys.Register(keys, FixSpellingOrScreenshot)) failed.Add(keys);
         foreach (var keys in HotkeyParser.SplitList(Config.Hotkeys.Record))
             if (!_hotkeys.Register(keys, ToggleRecording)) failed.Add(keys);
         _doubleTap ??= new DoubleTapWatcher(ToggleFromHotkey);
@@ -1628,7 +1631,7 @@ public sealed class AppController : Observable, IDisposable
             : Config.Hotkeys.QuickBar;
 
     private string PanelHint =>
-        $"{QuickBarKeys} quick bar · {string.Join(" / ", HotkeyParser.SplitList(Config.Hotkeys.Screenshot))} screenshot · {Config.Hotkeys.Record} record · {Config.Hotkeys.FixSpelling} spelling";
+        $"{QuickBarKeys} quick bar · {string.Join(" / ", HotkeyParser.SplitList(Config.Hotkeys.Screenshot))} screenshot · {Config.Hotkeys.Record} record" + (Config.Spelling.Enabled ? $" · {Config.Hotkeys.FixSpelling} spelling" : "");
 
     private SystemMonitor? _monitor;
     private readonly DispatcherTimer _usageTimer = new() { Interval = TimeSpan.FromSeconds(2) };
@@ -1694,7 +1697,9 @@ public sealed class AppController : Observable, IDisposable
         menu.Items.Add("Screenshot at cursor", null, (_, _) => StartCapture());
         var record = new Forms.ToolStripMenuItem("Record screen", null, (_, _) => ToggleRecording());
         menu.Items.Add(record);
-        menu.Items.Add("Fix spelling", null, (_, _) => FixSpellingFromTile());
+        var fixItem = new Forms.ToolStripMenuItem("Fix spelling", null, (_, _) => FixSpellingFromTile());
+        menu.Items.Add(fixItem);
+        menu.Opening += (_, _) => fixItem.Visible = Config.Spelling.Enabled;
         menu.Items.Add("Lock PC", null, (_, _) => LockPc());
         menu.Items.Add(new Forms.ToolStripSeparator());
         menu.Items.Add("Settings…", null, (_, _) => OpenSettings());

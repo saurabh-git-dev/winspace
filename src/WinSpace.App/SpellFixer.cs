@@ -45,6 +45,7 @@ internal sealed class SpellFixer : IDisposable
     /// <summary>Picks up changed settings (typos, never-change words, language).</summary>
     public void Reload()
     {
+        if (!_config().Spelling.Enabled) _harper.Stop(); // the grammar helper starts again on the next check
         lock (_gate)
         {
             _windows = WindowsSpellChecker.TryCreate(_config().Spelling.Language);
@@ -69,6 +70,7 @@ internal sealed class SpellFixer : IDisposable
 
     private void WarmUp()
     {
+        if (!_config().Spelling.Enabled) return;
         try
         {
             lock (_gate)
@@ -103,7 +105,7 @@ internal sealed class SpellFixer : IDisposable
     {
         if (!_data.IsCompleted) await _data;
         var spelling = CheckText(text);
-        var grammar = _config().Spelling.Grammar
+        var grammar = _config().Spelling.GrammarOn
             ? await Task.Run(() => _harper.CheckAsync(text))
             : Array.Empty<GrammarFinding>();
         return ReviewModel.Build(text, spelling, grammar);
@@ -200,11 +202,11 @@ internal sealed class SpellFixer : IDisposable
             // 3a. A selection: spelling and grammar together; the review card opens only when something needs a look.
             if (!lastWordMode)
             {
-                var grammar = _config().Spelling.Grammar
+                var grammar = _config().Spelling.GrammarOn
                     ? await Task.Run(() => _harper.CheckAsync(body))
                     : Array.Empty<GrammarFinding>();
                 var model = ReviewModel.Build(body, CheckText(body), grammar);
-                var improve = _config().Spelling.Improve;
+                var improve = _config().Spelling.ImproveOn;
                 if (model.Items.Count == 0 && !improve)
                 {
                     Toast.Show("No mistakes found", anchor);

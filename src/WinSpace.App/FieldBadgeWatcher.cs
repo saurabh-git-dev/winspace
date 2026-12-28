@@ -51,7 +51,7 @@ internal sealed class FieldBadgeWatcher : IDisposable
 
     public void Configure(SpellingConfig spelling)
     {
-        _enabled = spelling.Badge;
+        _enabled = spelling.BadgeOn;
         if (!_enabled) _ui.BeginInvoke(HideBadge);
         if (_enabled && _thread is null)
         {
@@ -316,7 +316,7 @@ internal sealed class FieldBadgeWatcher : IDisposable
         try
         {
             var model = await _spell.ReviewAsync(text);
-            var improve = _config().Spelling.Improve;
+            var improve = _config().Spelling.ImproveOn;
             if (model.Items.Count == 0 && !improve)
             {
                 Toast.Show("No mistakes found", anchor);
