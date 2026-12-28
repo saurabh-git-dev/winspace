@@ -130,14 +130,21 @@ internal sealed class CaptureChipWindow : Window
         };
         _thumbBox = face;
 
+        // A faint light rim, and a soft drop shadow all around (deeper below) that sets it off any screen,
+        // with room in the window for the shadow to fade out.
+        var rim = new Border
+        {
+            CornerRadius = new CornerRadius(Radius + 1),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0x50, 0xFF, 0xFF, 0xFF)),
+            BorderThickness = new Thickness(1),
+            Child = face,
+        };
         _card = new Border
         {
-            Margin = new Thickness(16, 4, 16, 20), // room for the shadow
+            Margin = new Thickness(28, 16, 28, 38),
             CornerRadius = new CornerRadius(Radius + 1),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)),
-            BorderThickness = new Thickness(1),
-            Effect = Res<System.Windows.Media.Effects.Effect>("PanelShadow"),
-            Child = face,
+            Effect = CardShadow(),
+            Child = rim,
             RenderTransform = _slide,
             Opacity = 0,
         };
@@ -270,6 +277,13 @@ internal sealed class CaptureChipWindow : Window
         },
     };
 
+    /// <summary>A soft shadow that spreads all around and falls a little deeper below.</summary>
+    private static System.Windows.Media.Effects.DropShadowEffect CardShadow() => new()
+    {
+        BlurRadius = 30, ShadowDepth = 7, Direction = 270, Opacity = 0.55, Color = Colors.Black,
+        RenderingBias = System.Windows.Media.Effects.RenderingBias.Quality,
+    };
+
     private static bool InsideButton(DependencyObject? d)
     {
         for (; d is not null; d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
@@ -299,7 +313,7 @@ internal sealed class CaptureChipWindow : Window
             {
                 Child = image, ClipToBounds = true, CornerRadius = new CornerRadius(Radius),
                 BorderBrush = new SolidColorBrush(Color.FromArgb(0x80, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1),
-                Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.45 },
+                Effect = CardShadow(),
             };
             var canvas = new Canvas();
             canvas.Children.Add(frame);

@@ -12,7 +12,7 @@ public static class CaptureChip
     /// <summary>After the mouse leaves it, it waits this long before going.</summary>
     public static readonly TimeSpan AfterLeave = TimeSpan.FromSeconds(2);
 
-    public const int Margin = 12;
+    public const int Margin = 4; // the card window keeps its own room for the shadow below this
 
     /// <summary>Top centre of the work area (below any top taskbar), kept on screen.</summary>
     public static PixelRect Place(PixelRect work, int width, int height)
