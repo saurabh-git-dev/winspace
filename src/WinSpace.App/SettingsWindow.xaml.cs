@@ -842,6 +842,14 @@ public partial class SettingsWindow : Window
         Text = KindGlyph(kind, terminal), Style = (Style)FindResource("IconText"), FontSize = size, Foreground = KindBrush(kind),
     };
 
+    /// <summary>The type's icon: VS Code's own for projects (when installed), otherwise the coloured glyph.</summary>
+    private FrameworkElement KindIcon(ItemKind kind, double size, bool terminal = false)
+    {
+        if (kind == ItemKind.Project && CodeIcon.Get() is { } code)
+            return new Image { Source = code, Width = size + 2, Height = size + 2, VerticalAlignment = VerticalAlignment.Center };
+        return KindGlyphText(kind, size, terminal);
+    }
+
     /// <summary>The item's own icon for apps (when the .exe is found), otherwise its coloured type icon.</summary>
     private FrameworkElement TypeIcon(LaunchItem item)
     {
@@ -860,7 +868,7 @@ public partial class SettingsWindow : Window
             }
         }
         if (image is not null) box.Children.Add(new Image { Source = image, Width = 20, Height = 20 });
-        else box.Children.Add(KindGlyphText(item.Kind, 16, item.NewWindow));
+        else box.Children.Add(KindIcon(item.Kind, 16, item.NewWindow));
         return box;
     }
 
@@ -869,7 +877,7 @@ public partial class SettingsWindow : Window
     {
         var content = new StackPanel { Orientation = Orientation.Horizontal };
         var plus = new TextBlock { Text = "+", FontSize = 12, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
-        var glyph = KindGlyphText(kind, 13);
+        var glyph = KindIcon(kind, 13);
         glyph.Margin = new Thickness(0, 0, 7, 0);
         content.Children.Add(plus);
         content.Children.Add(glyph);
@@ -887,7 +895,7 @@ public partial class SettingsWindow : Window
         foreach (var (kind, text) in new[] { (ItemKind.Project, "VS Code project"), (ItemKind.Folder, "Folder"), (ItemKind.App, "App"), (ItemKind.Url, "Web link") })
         {
             var content = new StackPanel { Orientation = Orientation.Horizontal };
-            var glyph = KindGlyphText(kind, 13);
+            var glyph = KindIcon(kind, 13);
             glyph.Margin = new Thickness(0, 0, 6, 0);
             content.Children.Add(glyph);
             content.Children.Add(new TextBlock { Text = text, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });

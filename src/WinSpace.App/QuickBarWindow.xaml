@@ -113,7 +113,10 @@
             <Grid Width="24" Height="22">
               <TextBlock Text="&#xE8B7;" Style="{StaticResource IconText}" FontSize="19" Foreground="{DynamicResource FolderGlyphBrush}"
                          HorizontalAlignment="Left" VerticalAlignment="Top"/>
+              <Image Source="{Binding VsCodeIcon}" Width="12" Height="12" RenderOptions.BitmapScalingMode="HighQuality"
+                     HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-1,-1"/>
               <Border Width="14" Height="11" CornerRadius="3" Background="{DynamicResource ProjectGlyphBrush}"
+                      Visibility="{Binding ShowCodeBadge, Converter={StaticResource BoolToVis}}"
                       HorizontalAlignment="Right" VerticalAlignment="Bottom" BorderThickness="1.5" BorderBrush="{DynamicResource SolidBaseBrush}">
                 <TextBlock Text="&#xE943;" Style="{StaticResource IconText}" FontSize="7" FontWeight="Bold" Foreground="{DynamicResource OnAccentBrush}"
                            HorizontalAlignment="Center" VerticalAlignment="Center"/>

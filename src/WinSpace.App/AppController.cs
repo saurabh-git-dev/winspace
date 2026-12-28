@@ -317,7 +317,8 @@ public sealed class AppController : Observable, IDisposable
         {
             InvokeInFront = () => Launch(item, inFront: true),
             // Store-app aliases (WindowsApps\wt.exe) have no usable icon; the glyph looks better.
-            Icon = resolved is not null && !resolved.Contains(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase) ? IconFor(resolved) : null,
+            Icon = item.Kind == ItemKind.Project ? VsCodeIcon
+                : resolved is not null && !resolved.Contains(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase) ? IconFor(resolved) : null,
             ProcessName = LaunchPlanner.ProcessNameFor(item),
             Detail = missing ? path + "\nNot found: fix the path in settings" : path,
             Path = path,
@@ -481,6 +482,7 @@ public sealed class AppController : Observable, IDisposable
         };
         tile = new TileViewModel(item.Name, glyph, () => OpenSearchResult(item))
         {
+            Icon = item.Kind == SearchKind.Project ? VsCodeIcon : null,
             Path = item.Kind == SearchKind.App ? "App" : item.Path,
             Section = section,
             GlyphKey = brushKey,
@@ -513,23 +515,12 @@ public sealed class AppController : Observable, IDisposable
         }
     }
 
-    private ImageSource? _vsCodeIcon;
-    private string? _vsCodeIconFor;
+    /// <summary>VS Code's icon, for the Projects button on the quick bar (null: the built-in badge shows).</summary>
+    public ImageSource? VsCodeIcon => _vsCode is null ? null : CodeIcon.Get();
 
-    /// <summary>VS Code's own app icon for the code button, read once from the installed Code.exe.</summary>
-    private ImageSource? VsCodeIcon
-    {
-        get
-        {
-            if (_vsCode is null || !Path.IsPathRooted(_vsCode)) return null;
-            if (_vsCodeIconFor != _vsCode)
-            {
-                _vsCodeIconFor = _vsCode;
-                _vsCodeIcon = ShellIcon.For(_vsCode, isFile: true);
-            }
-            return _vsCodeIcon;
-        }
-    }
+    public bool HasVsCodeIcon => VsCodeIcon is not null;
+
+    public bool ShowCodeBadge => VsCodeIcon is null;
 
     /// <summary>The code button on a search row: open the repository in VS Code.</summary>
     public void OpenInCodeFromMenu(TileViewModel tile, string query)
