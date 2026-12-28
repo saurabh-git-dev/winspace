@@ -61,5 +61,57 @@ public static class Badge
     /// <summary>Same text, ignoring line-ending style and trailing spaces/new lines (copying changes those).</summary>
     public static bool SameText(string? a, string? b) => Normalize(a) == Normalize(b);
 
+    /// <summary>
+    /// Applies edits made against <paramref name="reviewed"/> (the box's text as read) to <paramref name="copied"/>
+    /// (the same box as copied to the clipboard). Rich editors copy line breaks and spacing their own way
+    /// (blank lines between paragraphs, zero-width characters), so the two are lined up on everything else;
+    /// null when they differ in anything but spacing and invisible characters.
+    /// </summary>
+    public static string? Rebase(string reviewed, string? copied, IEnumerable<TextEdit> edits)
+    {
+        if (copied is null) return null;
+        // For each reviewed character, the range it covers in the copied text (empty where only one side has a space).
+        var from = new int[reviewed.Length];
+        var to = new int[reviewed.Length];
+        int i = 0, j = 0;
+        while (i < reviewed.Length || j < copied.Length)
+        {
+            if (i < reviewed.Length && j < copied.Length && Same(reviewed[i], copied[j]))
+            {
+                from[i] = j; to[i] = j + 1;
+                i++; j++;
+            }
+            else if (j < copied.Length && Skippable(copied[j])) j++;
+            else if (i < reviewed.Length && Skippable(reviewed[i]))
+            {
+                from[i] = j; to[i] = j;
+                i++;
+            }
+            else return null;
+        }
+
+        var moved = new List<TextEdit>();
+        foreach (var e in edits)
+        {
+            if (e.Start < 0 || e.Length < 0 || e.Start + e.Length > reviewed.Length) return null;
+            int start, end;
+            if (e.Length == 0) start = end = e.Start == 0 ? 0 : e.Start == reviewed.Length ? to[^1] : from[e.Start];
+            else
+            {
+                start = from[e.Start];
+                end = to[e.Start + e.Length - 1];
+            }
+            moved.Add(new TextEdit(start, end - start, e.Replacement));
+        }
+        return SmartSpeller.Apply(copied, moved);
+    }
+
+    private static bool Same(char a, char b) => a == b || (Space(a) && Space(b));
+
+    private static bool Space(char c) => c is ' ' or '\u00A0' or '\t';
+
+    private static bool Skippable(char c) =>
+        char.IsWhiteSpace(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format;
+
     private static string Normalize(string? s) => (s ?? "").Replace("\r\n", "\n").Replace('\r', '\n').Replace('\u00A0', ' ').TrimEnd();
 }

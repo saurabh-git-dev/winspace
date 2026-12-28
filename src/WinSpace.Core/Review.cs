@@ -60,8 +60,10 @@ public sealed class ReviewModel
     /// <summary>True when there is nothing to ask: every item is a sure spelling fix.</summary>
     public bool AllSure => Items.All(i => i.Kind == ReviewKind.Spelling);
 
-    public string Result() =>
-        SmartSpeller.Apply(Text, Items.Where(i => i.Changed).Select(i => new TextEdit(i.Start, i.Length, i.Current)));
+    public string Result() => SmartSpeller.Apply(Text, Edits());
+
+    /// <summary>The chosen fixes, as edits to <see cref="Text"/>.</summary>
+    public IEnumerable<TextEdit> Edits() => Items.Where(i => i.Changed).Select(i => new TextEdit(i.Start, i.Length, i.Current));
 
     public IEnumerable<string> ChangeSummary() => Items.Where(i => i.Changed).Select(i => $"{i.Original.Trim()} → {i.Current.Trim()}");
 

@@ -341,15 +341,18 @@ internal sealed class FieldBadgeWatcher : IDisposable
                 KeySender.Chord(KeySender.VK_A, KeySender.VK_CONTROL);
                 await Task.Delay(60);
                 var copied = await SpellFixer.CopyAsync();
-                if (!Badge.SameText(copied, text))
+                // The fixes go onto the copied text, so the editor gets its own line breaks and spacing back.
+                var fixedText = Badge.Rebase(text, copied, model.Edits());
+                if (fixedText is null)
                 {
                     Log.Info($"badge fix: selection didn't match the box (box {text.Length} chars, selection {copied?.Length ?? 0}) in {KeySender.ForegroundProcessName()}");
                     KeySender.Chord(KeySender.VK_RIGHT); // drop the selection
                     Toast.Show($"Couldn't replace the text here. Select it and press {_config().Hotkeys.FixSpelling}.", anchor, good: false);
                     return;
                 }
+                if (fixedText == copied) return;
 
-                ClipboardGuard.SetPrivateText(result);
+                ClipboardGuard.SetPrivateText(fixedText);
                 await Task.Delay(30);
                 KeySender.Chord(KeySender.VK_V, KeySender.VK_CONTROL);
                 await Task.Delay(250);
