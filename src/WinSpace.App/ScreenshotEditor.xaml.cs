@@ -16,7 +16,7 @@ namespace WinSpace;
 /// <summary>Crop and mark up a screenshot, then copy it or save it back over the file.</summary>
 public partial class ScreenshotEditor : Window
 {
-    private enum Tool { Crop, Pen, Box, Arrow, Highlight }
+    private enum Tool { Crop, Pen, Box, Fill, Arrow, Highlight }
 
     private readonly AppController _controller;
     private readonly string _path;
@@ -66,8 +66,10 @@ public partial class ScreenshotEditor : Window
     private void SizeToImage()
     {
         var work = SystemParameters.WorkArea;
-        Width = Math.Clamp(_image.PixelWidth + 80, MinWidth, work.Width * 0.9);
-        Height = Math.Clamp(_image.PixelHeight + 160, MinHeight, work.Height * 0.9);
+        // Wide enough for the whole toolbar; no wider than the screen allows.
+        MinWidth = Math.Min(MinWidth, work.Width);
+        Width = Math.Clamp(_image.PixelWidth + 80, MinWidth, Math.Max(MinWidth, work.Width * 0.9));
+        Height = Math.Clamp(_image.PixelHeight + 160, MinHeight, Math.Max(MinHeight, work.Height * 0.9));
     }
 
     private void PushUndo()
@@ -150,6 +152,13 @@ public partial class ScreenshotEditor : Window
             case Tool.Box:
                 PushUndo();
                 _drawing = new Rectangle { Stroke = brush, StrokeThickness = Thickness, RadiusX = Thickness, RadiusY = Thickness };
+                PlaceRect((Rectangle)_drawing, _start, _start);
+                break;
+
+            case Tool.Fill:
+                // Solid and fully opaque, so whatever is under it is gone from the saved picture.
+                PushUndo();
+                _drawing = new Rectangle { Fill = brush, RadiusX = 2, RadiusY = 2 };
                 PlaceRect((Rectangle)_drawing, _start, _start);
                 break;
 
@@ -316,6 +325,7 @@ public partial class ScreenshotEditor : Window
     {
         _tool = sender == CropTool ? Tool.Crop
             : sender == BoxTool ? Tool.Box
+            : sender == FillTool ? Tool.Fill
             : sender == ArrowTool ? Tool.Arrow
             : sender == HighlightTool ? Tool.Highlight
             : Tool.Pen;
@@ -339,6 +349,7 @@ public partial class ScreenshotEditor : Window
             case Key.C: CropTool.IsChecked = true; break;
             case Key.P: PenTool.IsChecked = true; break;
             case Key.B: BoxTool.IsChecked = true; break;
+            case Key.F: FillTool.IsChecked = true; break;
             case Key.A: ArrowTool.IsChecked = true; break;
             case Key.H: HighlightTool.IsChecked = true; break;
             case Key.Escape: Close(); break;
