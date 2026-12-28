@@ -13,7 +13,8 @@ namespace WinSpace;
 /// <summary>
 /// After a screenshot or a recording: a small card that drops in at the top of the screen with the
 /// picture, while the capture itself flies up and shrinks into it. It goes away on its own after a few
-/// seconds, but stays while the mouse is on it. Screenshot: Edit; recording: Play; both Copy and Folder.
+/// seconds (a thin line counts down), but stays while the mouse is on it. Over the picture on hover:
+/// Edit (screenshot) or Play (recording), and Show in folder.
 /// </summary>
 internal sealed class CaptureChipWindow : Window
 {
@@ -21,39 +22,40 @@ internal sealed class CaptureChipWindow : Window
 
     private static CaptureChipWindow? _current;
 
+    private const double CardWidth = 184, MinCardHeight = 72, MaxCardHeight = 120, Radius = 10;
+
     private readonly DispatcherTimer _timer = new();
     private readonly Border _card;
     private readonly FrameworkElement _thumbBox;
     private readonly FrameworkElement _thumbContent;
+    private readonly ScaleTransform _countdown = new(1, 1);
     private readonly TranslateTransform _slide = new();
-    private readonly bool _video;
+    private readonly double _cardHeight;
     private readonly PixelRect _work;
     private readonly PixelRect? _source;
     private readonly ImageSource _picture;
     private bool _closing;
 
-    /// <summary>Hides the chip that's up, if any (a new capture is starting: keep it out of the picture).</summary>
+    /// <summary>Hides the card that's up, if any (a new capture is starting: keep it out of the picture).</summary>
     public static void Dismiss() => _current?.Hide(fast: true);
 
-    /// <summary>Shows the chip for a capture that just finished.</summary>
+    /// <summary>Shows the card for a capture that just finished.</summary>
+    /// <param name="label">The small line over the picture: size for a screenshot, length and size for a recording.</param>
     /// <param name="source">Where the capture was on screen, in pixels; the picture flies in from there.</param>
-    public static void Show(ImageSource picture, bool video, string title, string detail, PixelRect? source,
-        Action main, Action copy, Action folder)
+    public static void Show(ImageSource picture, bool video, string label, PixelRect? source, Action main, Action folder)
     {
         _current?.Hide(fast: true);
         Native.GetCursorPos(out var cursor);
         var at = source is { Width: > 0 } s ? new System.Drawing.Point(s.X + s.Width / 2, s.Y + s.Height / 2) : new System.Drawing.Point(cursor.X, cursor.Y);
         var w = System.Windows.Forms.Screen.FromPoint(at).WorkingArea;
-        var chip = new CaptureChipWindow(picture, video, title, detail, new PixelRect(w.X, w.Y, w.Width, w.Height), source, main, copy, folder);
+        var chip = new CaptureChipWindow(picture, video, label, new PixelRect(w.X, w.Y, w.Width, w.Height), source, main, folder);
         _current = chip;
         chip.Show();
     }
 
-    private CaptureChipWindow(ImageSource picture, bool video, string title, string detail, PixelRect work, PixelRect? source,
-        Action main, Action copy, Action folder)
+    private CaptureChipWindow(ImageSource picture, bool video, string label, PixelRect work, PixelRect? source, Action main, Action folder)
     {
         _picture = picture;
-        _video = video;
         _work = work;
         _source = source;
 
@@ -68,67 +70,74 @@ internal sealed class CaptureChipWindow : Window
         FontFamily = Res<FontFamily>("UiFont");
         Title = "WinSpace capture";
 
-        // The picture: rounded, fitted whole. Recordings get a play mark on top.
+        // The card takes the picture's shape, within limits; anything outside them is letterboxed.
+        var (iw, ih) = PixelSize(picture);
+        _cardHeight = Math.Clamp(ih > 0 && iw > 0 ? CardWidth * ih / iw : 104, MinCardHeight, MaxCardHeight);
+
         var image = new Image { Source = picture, Stretch = Stretch.Uniform };
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
-        var thumb = new Grid();
-        thumb.Children.Add(image);
-        if (video)
+        var content = new Grid();
+        content.Children.Add(image);
+        if (video) content.Children.Add(RoundGlyph("\uE768", 28, 12, Color.FromArgb(0x99, 0, 0, 0), Brushes.White));
+        content.Opacity = 0; // shown when the flying picture lands
+        _thumbContent = content;
+
+        // A soft shade along the bottom with the label, and a thin line counting down to when it goes.
+        var shade = new Border
         {
-            thumb.Children.Add(new Border
+            Height = 30, VerticalAlignment = VerticalAlignment.Bottom, IsHitTestVisible = false,
+            Background = new LinearGradientBrush(Color.FromArgb(0, 0, 0, 0), Color.FromArgb(0xA0, 0, 0, 0), 90),
+            Child = new TextBlock
             {
-                Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = new SolidColorBrush(Color.FromArgb(0xB0, 0, 0, 0)),
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                Child = new TextBlock
-                {
-                    Text = "\uE768", FontFamily = Res<FontFamily>("IconFont"), FontSize = 13, Foreground = Brushes.White,
-                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(2, 0, 0, 0),
-                },
-            });
-        }
-        thumb.Opacity = 0; // shown when the flying picture lands
-        _thumbContent = thumb;
-        var thumbButton = new Button
-        {
-            Style = Res<Style>("FlatButton"), Padding = new Thickness(0), Cursor = Cursors.Hand, ToolTip = video ? "Play" : "Edit",
-            Content = new Border
-            {
-                Width = ThumbWidth, Height = ThumbHeight, CornerRadius = new CornerRadius(6), ClipToBounds = true,
-                Background = new SolidColorBrush(Color.FromArgb(0x40, 0, 0, 0)), Child = thumb,
+                Text = label, FontSize = 11, Foreground = Brushes.White, Margin = new Thickness(9, 0, 9, 7),
+                VerticalAlignment = VerticalAlignment.Bottom, TextTrimming = TextTrimming.CharacterEllipsis,
             },
         };
-        thumbButton.Click += (_, _) => Run(main);
-        _thumbBox = thumbButton;
-
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 10, 0), MinWidth = 120 };
-        text.Children.Add(new TextBlock { Text = title, FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = Res<Brush>("TextBrush") });
-        text.Children.Add(new TextBlock
+        var line = new Border
         {
-            Text = detail, FontSize = 11, Foreground = Res<Brush>("SubtleTextBrush"), Margin = new Thickness(0, 2, 0, 0),
-            MaxWidth = 220, TextTrimming = TextTrimming.CharacterEllipsis,
-        });
+            Height = 2, VerticalAlignment = VerticalAlignment.Bottom, Background = Res<Brush>("AccentBrush"), IsHitTestVisible = false,
+            RenderTransform = _countdown, RenderTransformOrigin = new Point(0, 0.5),
+        };
 
-        var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        // On hover: a dim layer with the two actions.
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         actions.Children.Add(ActionButton(video ? "\uE768" : "\uE70F", video ? "Play" : "Edit", main, accent: true));
-        actions.Children.Add(ActionButton("\uE8C8", "Copy", copy));
-        actions.Children.Add(ActionButton("\uE838", "Show in folder", folder));
-        actions.Children.Add(ActionButton("\uE8BB", "Close", () => Hide(fast: false), small: true));
+        actions.Children.Add(ActionButton("\uE838", "Show in folder", folder, accent: false));
+        var hover = new Grid { Background = new SolidColorBrush(Color.FromArgb(0x70, 0, 0, 0)), Opacity = 0 };
+        hover.Children.Add(actions);
 
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
-        row.Children.Add(thumbButton);
-        row.Children.Add(text);
-        row.Children.Add(actions);
+        var face = new Grid { Width = CardWidth, Height = _cardHeight, Background = new SolidColorBrush(Color.FromArgb(0xFF, 0x1C, 0x1C, 0x1C)), Cursor = Cursors.Hand };
+        face.Children.Add(content);
+        face.Children.Add(shade);
+        face.Children.Add(line);
+        face.Children.Add(hover);
+        face.Clip = new RectangleGeometry(new Rect(0, 0, CardWidth, _cardHeight), Radius, Radius);
+        face.ToolTip = video ? "Play" : "Edit";
+        face.MouseLeftButtonUp += (_, e) =>
+        {
+            if (e.OriginalSource is DependencyObject d && InsideButton(d)) return;
+            Run(main);
+        };
+        face.MouseEnter += (_, _) =>
+        {
+            hover.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(120)));
+            shade.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(120)));
+        };
+        face.MouseLeave += (_, _) =>
+        {
+            hover.BeginAnimation(OpacityProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(160)));
+            shade.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(160)));
+        };
+        _thumbBox = face;
 
         _card = new Border
         {
-            Margin = new Thickness(14, 0, 14, 18), // room for the shadow
-            Padding = new Thickness(8, 8, 8, 8),
-            CornerRadius = new CornerRadius(12),
-            Background = Res<Brush>("SurfaceBrush"),
-            BorderBrush = Res<Brush>("StrokeBrush"),
+            Margin = new Thickness(16, 4, 16, 20), // room for the shadow
+            CornerRadius = new CornerRadius(Radius + 1),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)),
             BorderThickness = new Thickness(1),
             Effect = Res<System.Windows.Media.Effects.Effect>("PanelShadow"),
-            Child = row,
+            Child = face,
             RenderTransform = _slide,
             Opacity = 0,
         };
@@ -136,12 +145,17 @@ internal sealed class CaptureChipWindow : Window
 
         _timer.Interval = CaptureChip.HideAfter(video);
         _timer.Tick += (_, _) => Hide(fast: false);
-        MouseEnter += (_, _) => _timer.Stop();
+        MouseEnter += (_, _) =>
+        {
+            _timer.Stop();
+            _countdown.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(150)));
+        };
         MouseLeave += (_, _) =>
         {
             if (_closing) return;
             _timer.Interval = CaptureChip.AfterLeave;
             _timer.Start();
+            _countdown.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1, 0, CaptureChip.AfterLeave));
         };
 
         SourceInitialized += (_, _) =>
@@ -156,8 +170,6 @@ internal sealed class CaptureChipWindow : Window
             if (_current == this) _current = null;
         };
     }
-
-    private const double ThumbWidth = 120, ThumbHeight = 68;
 
     /// <summary>Places the card, slides it down, and flies the capture into its picture.</summary>
     private void Arrive()
@@ -184,7 +196,7 @@ internal sealed class CaptureChipWindow : Window
                 var box = new PixelRect(
                     now.Left + (int)Math.Round((cardAt.X + offset.X) * scale.DpiScaleX),
                     now.Top + (int)Math.Round((cardAt.Y - _slide.Y + offset.Y) * scale.DpiScaleY),
-                    (int)Math.Round(ThumbWidth * scale.DpiScaleX), (int)Math.Round(ThumbHeight * scale.DpiScaleY));
+                    (int)Math.Round(CardWidth * scale.DpiScaleX), (int)Math.Round(_cardHeight * scale.DpiScaleY));
                 var (iw, ih) = PixelSize(_picture);
                 var target = CaptureChip.Fit(iw, ih, box);
                 var start = CaptureChip.Start(_source, _work, iw, ih);
@@ -197,6 +209,7 @@ internal sealed class CaptureChipWindow : Window
             }
         });
         _timer.Start();
+        _countdown.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1, 0, _timer.Interval));
     }
 
     private void Landed() =>
@@ -233,21 +246,33 @@ internal sealed class CaptureChipWindow : Window
         _card.BeginAnimation(OpacityProperty, fade);
     }
 
-    private Button ActionButton(string glyph, string tip, Action click, bool accent = false, bool small = false)
+    private Button ActionButton(string glyph, string tip, Action click, bool accent)
     {
-        var b = new Button
-        {
-            Style = Res<Style>("FlatButton"), Width = small ? 28 : 34, Height = small ? 28 : 34, ToolTip = tip, Margin = new Thickness(2, 0, 0, 0),
-            Content = new TextBlock
-            {
-                Text = glyph, FontFamily = Res<FontFamily>("IconFont"), FontSize = small ? 10 : 14,
-                Foreground = accent ? Res<Brush>("AccentBrush") : Res<Brush>(small ? "SubtleTextBrush" : "TextBrush"),
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            },
-        };
-        if (tip == "Close") b.Click += (_, _) => click();
-        else b.Click += (_, _) => Run(click);
+        var face = RoundGlyph(glyph, 34, 15, accent ? ((SolidColorBrush)Res<Brush>("AccentBrush")).Color : Color.FromArgb(0x48, 0xFF, 0xFF, 0xFF),
+            accent ? Res<Brush>("OnAccentBrush") : Brushes.White);
+        face.Margin = new Thickness(6, 0, 6, 0);
+        var b = new Button { Style = Res<Style>("FlatButton"), Padding = new Thickness(0), ToolTip = tip, Content = face, Cursor = Cursors.Hand };
+        b.Click += (_, _) => Run(click);
         return b;
+    }
+
+    private static Border RoundGlyph(string glyph, double size, double fontSize, Color fill, Brush foreground) => new()
+    {
+        Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), Background = new SolidColorBrush(fill),
+        HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = true,
+        Child = new TextBlock
+        {
+            Text = glyph, FontFamily = Res<FontFamily>("IconFont"), FontSize = fontSize, Foreground = foreground,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            Margin = glyph == "\uE768" ? new Thickness(2, 0, 0, 0) : new Thickness(0),
+        },
+    };
+
+    private static bool InsideButton(DependencyObject? d)
+    {
+        for (; d is not null; d = d is Visual ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+            if (d is Button) return true;
+        return false;
     }
 
     private static (int W, int H) PixelSize(ImageSource image) => image switch

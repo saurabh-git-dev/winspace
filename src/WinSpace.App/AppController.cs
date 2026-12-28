@@ -969,8 +969,8 @@ public sealed class AppController : Observable, IDisposable
             var (width, height) = ImageFiles.Size(file);
             var picture = ImageFiles.Load(file, decodeWidth: width > 1600 ? 1600 : 0);
             var media = MakeMediaRow(new MediaFile(file, DateTime.UtcNow, false), File.GetLastWriteTimeUtc(file));
-            CaptureChipWindow.Show(picture, video: false, "Screenshot saved", $"{width}×{height}" + (copied ? " · copied" : ""), area,
-                () => OpenMedia(media), () => CopyMedia(media), () => ShowMediaInFolder(media));
+            CaptureChipWindow.Show(picture, video: false, $"{width}×{height}" + (copied ? " · copied" : ""), area,
+                () => OpenMedia(media), () => ShowMediaInFolder(media));
         }
         catch (Exception ex)
         {
@@ -992,8 +992,8 @@ public sealed class AppController : Observable, IDisposable
                 return;
             }
             var media = MakeMediaRow(new MediaFile(path, DateTime.UtcNow, true), File.GetLastWriteTimeUtc(path));
-            CaptureChipWindow.Show(picture, video: true, "Recording saved", detail, area,
-                () => OpenMedia(media), () => CopyMedia(media), () => ShowMediaInFolder(media));
+            CaptureChipWindow.Show(picture, video: true, detail, area,
+                () => OpenMedia(media), () => ShowMediaInFolder(media));
         }
         catch (Exception ex)
         {
