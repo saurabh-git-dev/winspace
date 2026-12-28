@@ -179,10 +179,7 @@ internal sealed class CaptureChipWindow : Window
         var place = CaptureChip.Place(_work, r.Right - r.Left, r.Bottom - r.Top);
         Native.SetWindowPos(hwnd, Native.HWND_TOPMOST, place.X, place.Y, 0, 0, Native.SWP_NOSIZE | Native.SWP_NOACTIVATE | Native.SWP_SHOWWINDOW);
 
-        // Slide down out of the top edge while fading in.
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        _slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-24, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = ease });
-        _card.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200)));
+        // Nothing shows yet: the card appears only when the flying picture lands in its place.
 
         // Where the picture sits on screen once the card has landed (the slide isn't counted: it ends at 0).
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
@@ -208,12 +205,17 @@ internal sealed class CaptureChipWindow : Window
                 Landed();
             }
         });
+    }
+
+    /// <summary>The picture has landed: the card shows around it (the picture already in place) and the countdown starts.</summary>
+    private void Landed()
+    {
+        if (_closing) return;
+        _thumbContent.Opacity = 1;
+        _card.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(70)));
         _timer.Start();
         _countdown.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1, 0, _timer.Interval));
     }
-
-    private void Landed() =>
-        _thumbContent.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(90)));
 
     private void Run(Action action)
     {
@@ -295,7 +297,7 @@ internal sealed class CaptureChipWindow : Window
             RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
             var frame = new Border
             {
-                Child = image, ClipToBounds = true, CornerRadius = new CornerRadius(4),
+                Child = image, ClipToBounds = true, CornerRadius = new CornerRadius(Radius),
                 BorderBrush = new SolidColorBrush(Color.FromArgb(0x80, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1),
                 Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 18, ShadowDepth = 3, Opacity = 0.45 },
             };
