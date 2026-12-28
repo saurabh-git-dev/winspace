@@ -10,7 +10,7 @@ public class DemoConfigTests
     public void Has_projects_folders_links_apps_and_named_clocks()
     {
         var c = DemoConfig.Create();
-        Assert.Contains(c.Items, i => i.Kind == ItemKind.Project);
+        Assert.Contains(c.Items, i => Projects.Effective(i, DemoConfig.IsRepo) == ItemKind.Project);
         Assert.Contains(c.Items, i => i.Kind == ItemKind.Folder);
         Assert.Contains(c.Items, i => i.Kind == ItemKind.Url);
         Assert.Contains(c.Items, i => i.Kind == ItemKind.App);
@@ -35,7 +35,7 @@ public class DemoConfigTests
     [Fact]
     public void Demo_projects_have_a_mix_of_git_states()
     {
-        var projects = DemoConfig.Create().Items.Where(i => i.Kind == ItemKind.Project).Select(i => DemoConfig.Git(i.Name)).ToList();
+        var projects = DemoConfig.Create().Items.Where(i => Projects.Effective(i, DemoConfig.IsRepo) == ItemKind.Project).Select(i => DemoConfig.Git(i.Name)).ToList();
         Assert.Contains(projects, g => g is { HasChanges: true });
         Assert.Contains(projects, g => g is { NeedsAttention: false });
         Assert.Contains(projects, g => g is null); // not a repo

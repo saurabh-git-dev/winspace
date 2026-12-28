@@ -260,7 +260,7 @@
                       </ControlTemplate>
                     </Button.Template>
                   </Button>
-                  <!-- Star: empty = not saved, yellow = saved folder, blue = code project. Each click moves one step. -->
+                  <!-- Star: empty = not saved, yellow = saved. Git repositories open as code by themselves. -->
                   <Button Grid.Column="6" Click="Star_Click" Focusable="False" Cursor="Hand" Margin="6,-4,-4,-4"
                           Width="26" Height="24" ToolTip="{Binding StarTooltip}"
                           Visibility="{Binding HasStar, Converter={StaticResource BoolToVis}}">

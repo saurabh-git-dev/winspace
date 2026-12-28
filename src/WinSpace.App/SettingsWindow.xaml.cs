@@ -223,10 +223,9 @@ public partial class SettingsWindow : Window
             }
             list.Children.Add(line);
         }
-        if (_c.Items.Count == 0) list.Children.Add(Note("Nothing here yet. Add a project, folder, app or web link."));
+        if (_c.Items.Count == 0) list.Children.Add(Note("Nothing here yet. Add a folder, app or web link."));
 
         var toolbar = Horizontal(
-            KindPill(ItemKind.Project, "Project", () => OpenItemDialog(-1, ItemKind.Project)),
             KindPill(ItemKind.Folder, "Folder", () => OpenItemDialog(-1, ItemKind.Folder)),
             KindPill(ItemKind.App, "App", () => OpenItemDialog(-1, ItemKind.App)),
             KindPill(ItemKind.Url, "Web link", () => OpenItemDialog(-1, ItemKind.Url)));
@@ -423,6 +422,14 @@ public partial class SettingsWindow : Window
                 Switch(item.OnQuickBar, v => item.OnQuickBar = v)),
             Row("Group", "Items with the same group sit together as one row of icons, like Terminals.", Field(item.Group ?? "", v => item.Group = string.IsNullOrWhiteSpace(v) ? null : v.Trim(), 200)),
         };
+        if (item.Kind == ItemKind.Folder)
+        {
+            var repo = CodeIcon.IsRepo(item.Path);
+            rows.Insert(3, Row("Open as code",
+                repo ? "It's a git repository, so it opens in VS Code anyway."
+                     : "Open it in VS Code instead of Explorer. Git repositories do this by themselves.",
+                LockedIf(repo, Switch(item.Code || repo, v => { item.Code = v; Refresh(); }))));
+        }
         if (item.Kind == ItemKind.App)
         {
             rows.Add(Row("Arguments", null, Field(item.Arguments ?? "", v => item.Arguments = string.IsNullOrWhiteSpace(v) ? null : v, 290)));
@@ -432,6 +439,12 @@ public partial class SettingsWindow : Window
             rows.Add(Row("Always open a new window", "Instead of switching to the running one (useful for terminals).", Switch(item.NewWindow, v => item.NewWindow = v)));
         }
         return Card(rows.ToArray());
+    }
+
+    private static FrameworkElement LockedIf(bool locked, FrameworkElement control)
+    {
+        control.IsEnabled = !locked;
+        return control;
     }
 
     private FrameworkElement Clocks()
@@ -868,7 +881,7 @@ public partial class SettingsWindow : Window
             }
         }
         if (image is not null) box.Children.Add(new Image { Source = image, Width = 20, Height = 20 });
-        else box.Children.Add(KindIcon(item.Kind, 16, item.NewWindow));
+        else box.Children.Add(KindIcon(CodeIcon.KindOf(item), 16, item.NewWindow));
         return box;
     }
 
@@ -892,7 +905,7 @@ public partial class SettingsWindow : Window
     {
         var panel = new StackPanel { Orientation = Orientation.Horizontal };
         var group = Guid.NewGuid().ToString();
-        foreach (var (kind, text) in new[] { (ItemKind.Project, "VS Code project"), (ItemKind.Folder, "Folder"), (ItemKind.App, "App"), (ItemKind.Url, "Web link") })
+        foreach (var (kind, text) in new[] { (ItemKind.Folder, "Folder"), (ItemKind.App, "App"), (ItemKind.Url, "Web link") })
         {
             var content = new StackPanel { Orientation = Orientation.Horizontal };
             var glyph = KindIcon(kind, 13);

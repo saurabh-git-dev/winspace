@@ -75,7 +75,7 @@
 
       <!-- One free-flowing area, no section rows: app icons, then folder and project chips, wrapping as needed. -->
       <ItemsControl ItemsSource="{Binding PanelTiles}" ItemTemplate="{StaticResource FreeTileTemplate}" ItemsPanel="{StaticResource WrapRow}"
-                    Focusable="False" Margin="0,12,0,0"/>
+                    Focusable="False" Margin="0,12,0,0" PreviewMouseRightButtonUp="Tiles_RightClick"/>
 
       <!-- Recent screenshots and recordings: up to 5, newest first, each for 15 minutes. One slim line each. -->
       <ItemsControl ItemsSource="{Binding Recent}" Margin="0,12,0,0" Focusable="False"

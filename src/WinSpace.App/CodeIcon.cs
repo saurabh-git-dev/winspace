@@ -24,4 +24,13 @@ internal static class CodeIcon
         }
         return _icon;
     }
+
+    /// <summary>Snapshot mode with made-up folders: those count as repositories by their path.</summary>
+    public static bool Demo { get; set; }
+
+    /// <summary>Whether a saved folder is a git repository, so it opens as code.</summary>
+    public static bool IsRepo(string path) => Demo ? DemoConfig.IsRepo(path) : Projects.IsRepo(path, Directory.Exists, File.Exists);
+
+    /// <summary>A saved item as it behaves: folders that are repositories (or have Code on) are projects.</summary>
+    public static ItemKind KindOf(LaunchItem item) => Projects.Effective(item, IsRepo);
 }

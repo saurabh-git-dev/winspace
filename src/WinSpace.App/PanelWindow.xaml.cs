@@ -1,5 +1,6 @@
 using System;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using WinSpace.Core;
@@ -178,4 +179,40 @@ public partial class PanelWindow : Window
     private void MediaCopy_Click(object sender, RoutedEventArgs e) { if (MediaOf(sender) is { } m) _controller.CopyMedia(m); }
     private void MediaFolder_Click(object sender, RoutedEventArgs e) { if (MediaOf(sender) is { } m) _controller.ShowMediaInFolder(m); }
     private void MediaClose_Click(object sender, RoutedEventArgs e) { if (MediaOf(sender) is { } m) _controller.CloseMedia(m); }
+
+    // ---------------------------------------------------------------- right-click on a tile
+
+    /// <summary>Right-click a saved tile: Remove, and for folders Mark as code / Unmark code.</summary>
+    private void Tiles_RightClick(object sender, MouseButtonEventArgs e)
+    {
+        var tile = (e.OriginalSource as FrameworkElement)?.DataContext as TileViewModel
+                   ?? ((e.OriginalSource as FrameworkContentElement)?.DataContext as TileViewModel);
+        if (tile?.Saved is not { } saved) return;
+        e.Handled = true;
+
+        var menu = new ContextMenu { Style = (Style)FindResource("WsContextMenu"), PlacementTarget = this };
+        if (saved.Kind == WinSpace.Core.ItemKind.Folder)
+        {
+            var repo = CodeIcon.IsRepo(saved.Path);
+            var code = new MenuItem
+            {
+                Style = (Style)FindResource("WsMenuItem"),
+                Header = repo ? "Opens as code (git repository)" : saved.Code ? "Unmark code" : "Mark as code",
+                Icon = MenuGlyph(repo || !saved.Code ? "\uE943" : "\uE8B7"),
+                IsEnabled = !repo,
+            };
+            code.Click += (_, _) => _controller.SetCode(tile, !saved.Code);
+            menu.Items.Add(code);
+            menu.Items.Add(new Separator { Style = (Style)FindResource("WsMenuSeparator") });
+        }
+        var remove = new MenuItem { Style = (Style)FindResource("WsMenuItem"), Header = "Remove", Icon = MenuGlyph("\uE74D") };
+        remove.Click += (_, _) => _controller.RemoveSaved(tile);
+        menu.Items.Add(remove);
+        menu.IsOpen = true;
+    }
+
+    private TextBlock MenuGlyph(string glyph) => new()
+    {
+        Text = glyph, Style = (Style)FindResource("IconText"), FontSize = 13, VerticalAlignment = VerticalAlignment.Center,
+    };
 }

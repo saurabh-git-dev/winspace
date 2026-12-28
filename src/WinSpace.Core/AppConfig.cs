@@ -33,6 +33,11 @@ public sealed class LaunchItem
 
     /// <summary>Always open a new window instead of switching to the running one (terminals).</summary>
     public bool NewWindow { get; set; }
+
+    /// <summary>
+    /// Folders: open as a code project in VS Code even without a .git. Git repositories open as code anyway.
+    /// </summary>
+    public bool Code { get; set; }
 }
 
 public sealed class ClockConfig
@@ -271,6 +276,13 @@ public sealed class AppConfig
         {
             if (string.IsNullOrWhiteSpace(item.Name))
                 item.Name = System.IO.Path.GetFileNameWithoutExtension(item.Path.TrimEnd('\\', '/'));
+            // Projects are folders now: a git repository opens as code by itself. One that isn't a repository
+            // keeps opening as code through its Code switch, so nothing saved changes how it opens.
+            if (item.Kind == ItemKind.Project)
+            {
+                item.Kind = ItemKind.Folder;
+                if (!Projects.IsRepo(item.Path, System.IO.Directory.Exists, System.IO.File.Exists)) item.Code = true;
+            }
         }
         return this;
     }

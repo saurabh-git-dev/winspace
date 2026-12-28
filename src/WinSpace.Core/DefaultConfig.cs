@@ -23,7 +23,7 @@ public static class DefaultConfig
             config.Items.Add(new LaunchItem
             {
                 Name = Path.GetFileName(project.TrimEnd('\\', '/')),
-                Kind = ItemKind.Project,
+                Kind = ItemKind.Folder, // a git repository, so it opens as code
                 Path = project,
                 OnQuickBar = first,
             });

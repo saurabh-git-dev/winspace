@@ -1,36 +1,29 @@
 namespace WinSpace.Core;
 
-/// <summary>Where a folder stands in your saved list: not saved, a saved folder, or a code project.</summary>
+/// <summary>Where a folder or app stands in your saved list.</summary>
 public enum FavoriteState
 {
     None,
     Folder,
-    Project,
     /// <summary>An app saved to your apps (apps only have saved / not saved).</summary>
     App,
 }
 
 /// <summary>
-/// The star on search results. Each click moves a folder one step: not saved → saved folder →
-/// code project (opens in VS Code) → not saved.
+/// The star on search results: saved or not. A saved folder that is a git repository opens as a
+/// code project on its own (see <see cref="Projects"/>), so there's nothing more to choose.
 /// </summary>
 public static class Favorites
 {
     public static FavoriteState StateOf(AppConfig config, string path)
     {
         var item = Find(config, path);
-        return item?.Kind switch
-        {
-            ItemKind.Project => FavoriteState.Project,
-            ItemKind.Folder => FavoriteState.Folder,
-            _ => FavoriteState.None,
-        };
+        return item is null ? FavoriteState.None : FavoriteState.Folder;
     }
 
     public static FavoriteState Next(FavoriteState state) => state switch
     {
         FavoriteState.None => FavoriteState.Folder,
-        FavoriteState.Folder => FavoriteState.Project,
         _ => FavoriteState.None,
     };
 
@@ -43,9 +36,6 @@ public static class Favorites
         {
             case FavoriteState.Folder:
                 config.Items.Add(new LaunchItem { Name = Clean(name, path), Kind = ItemKind.Folder, Path = path });
-                break;
-            case FavoriteState.Project:
-                item!.Kind = ItemKind.Project;
                 break;
             default:
                 if (item is not null) config.Items.Remove(item);

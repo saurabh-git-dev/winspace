@@ -61,6 +61,9 @@ public sealed class TileViewModel : Observable
     public string? Detail { get; init; }
     /// <summary>The expanded path or address, shown under the name in the quick bar menus.</summary>
     public string Path { get; init; } = "";
+
+    /// <summary>The saved item behind this tile (for Remove and Mark as code); null for tools and search results.</summary>
+    public WinSpace.Core.LaunchItem? Saved { get; set; }
     /// <summary>The item's group name, shown at the right of its row in the quick bar menu.</summary>
     public string? Group { get; init; }
     /// <summary>The heading it sits under in the quick bar menu: "Projects" or "Folders".</summary>
@@ -144,13 +147,11 @@ public sealed class TileViewModel : Observable
     public string StarKey => _favorite switch
     {
         WinSpace.Core.FavoriteState.Folder or WinSpace.Core.FavoriteState.App => "FolderGlyphBrush",
-        WinSpace.Core.FavoriteState.Project => "ProjectGlyphBrush",
         _ => "FaintTextBrush",
     };
     public string StarTooltip => _favorite switch
     {
-        WinSpace.Core.FavoriteState.Folder => "Saved as a folder · click to make it a code project",
-        WinSpace.Core.FavoriteState.Project => "Saved as a code project · click to remove",
+        WinSpace.Core.FavoriteState.Folder => "Saved · click to remove",
         WinSpace.Core.FavoriteState.App => "Saved to your apps · click to remove",
         _ when Search?.Kind == WinSpace.Core.SearchKind.App => "Save to your apps",
         _ => "Save to your folders",

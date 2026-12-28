@@ -64,5 +64,8 @@ public static class DemoConfig
     };
 
     private static LaunchItem Project(string name, string path, bool quickBar = false) =>
-        new() { Name = name, Kind = ItemKind.Project, Path = path, OnQuickBar = quickBar };
+        new() { Name = name, Kind = ItemKind.Folder, Path = path, OnQuickBar = quickBar };
+
+    /// <summary>The made-up folders that act as git repositories in the pictures.</summary>
+    public static bool IsRepo(string path) => path.StartsWith(@"C:\code\", StringComparison.OrdinalIgnoreCase) && path.Count(c => c == '\\') == 2;
 }

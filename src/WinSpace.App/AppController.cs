@@ -250,9 +250,13 @@ public sealed class AppController : Observable, IDisposable
         QuickTools.Clear();
         MenuEntries.Clear();
 
-        foreach (var item in Config.Items)
+        foreach (var saved in Config.Items)
         {
+            // A folder that is a git repository (or has its Code switch on) is a code project.
+            var kind = WinSpace.Core.Projects.Effective(saved, IsRepoPath);
+            var item = kind == saved.Kind ? saved : Clone(saved, kind);
             var tile = CreateTile(item);
+            tile.Saved = saved;
             // With the Projects and Folders menus on, those two kinds live in the menus instead of as icons.
             var inMenu = Config.QuickBarMenus && item.Kind is ItemKind.Project or ItemKind.Folder;
             // The panel shows simple rows by type (Apps, Folders, Code projects); groups only order the quick bar menu.
@@ -290,6 +294,48 @@ public sealed class AppController : Observable, IDisposable
         QuickTools.Add(lockPc);
         ShowQuickMenus = Config.QuickBarMenus;
     }
+
+    // ---------------------------------------------------------------- right-click on a saved tile
+
+    /// <summary>Takes a saved item out of your list and saves.</summary>
+    public void RemoveSaved(TileViewModel tile)
+    {
+        if (tile.Saved is not { } saved) return;
+        Config.Items.Remove(saved);
+        SaveAndReload($"removed {saved.Name}");
+    }
+
+    /// <summary>Turns a folder's Code switch on or off: open it in VS Code even without a .git.</summary>
+    public void SetCode(TileViewModel tile, bool code)
+    {
+        if (tile.Saved is not { Kind: ItemKind.Folder } saved) return;
+        saved.Code = code;
+        SaveAndReload($"{saved.Name} opens as {(code ? "code" : "a folder")}");
+    }
+
+    private void SaveAndReload(string what)
+    {
+        try
+        {
+            ConfigStore.Save(ConfigPath, Config);
+            Log.Info("saved list: " + what);
+            Reload();
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex);
+            Notify("Could not save", ex.Message);
+        }
+    }
+
+    /// <summary>Whether a saved folder is a git repository (the made-up ones in the pictures count too).</summary>
+    private static bool IsRepoPath(string path) => CodeIcon.IsRepo(path);
+
+    private static LaunchItem Clone(LaunchItem item, ItemKind kind) => new()
+    {
+        Name = item.Name, Kind = kind, Path = item.Path, Arguments = item.Arguments, ProcessName = item.ProcessName,
+        StartMinimized = item.StartMinimized, OnQuickBar = item.OnQuickBar, Group = item.Group, NewWindow = item.NewWindow, Code = item.Code,
+    };
 
     private TileViewModel CreateTile(LaunchItem item)
     {
@@ -1713,6 +1759,7 @@ public sealed class AppController : Observable, IDisposable
     {
         Directory.CreateDirectory(folder);
         _demo = !real;
+        CodeIcon.Demo = _demo;
         LoadConfig();
         Theme.ApplyForSnapshot(dark: !light);
         // A throwaway history so snapshots never touch your real one.

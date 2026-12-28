@@ -48,15 +48,13 @@ public class FavoritesTests
     }
 
     [Fact]
-    public void Each_click_moves_one_step_and_back_to_none()
+    public void A_click_saves_and_the_next_removes()
     {
         var c = new AppConfig();
         Assert.Equal(FavoriteState.Folder, Favorites.Cycle(c, Repo, "repo"));
         Assert.Equal(ItemKind.Folder, c.Items.Single().Kind);
         Assert.Equal("repo", c.Items.Single().Name);
-
-        Assert.Equal(FavoriteState.Project, Favorites.Cycle(c, Repo, "repo"));
-        Assert.Equal(ItemKind.Project, c.Items.Single().Kind);
+        Assert.False(c.Items.Single().Code); // a repository opens as code by itself; no switch needed
 
         Assert.Equal(FavoriteState.None, Favorites.Cycle(c, Repo, "repo"));
         Assert.Empty(c.Items);
@@ -67,7 +65,7 @@ public class FavoritesTests
     {
         var c = new AppConfig();
         c.Items.Add(new LaunchItem { Name = "Repo", Kind = ItemKind.Project, Path = @"e:\work\REPO\" });
-        Assert.Equal(FavoriteState.Project, Favorites.StateOf(c, Repo));
+        Assert.Equal(FavoriteState.Folder, Favorites.StateOf(c, Repo)); // an old project counts as saved
         Assert.Equal(FavoriteState.None, Favorites.Cycle(c, Repo, "repo"));
         Assert.Empty(c.Items);
     }

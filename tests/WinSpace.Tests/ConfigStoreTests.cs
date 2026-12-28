@@ -17,7 +17,7 @@ public sealed class ConfigStoreTests : IDisposable
     {
         var config = ConfigStore.Load(FilePath, () => DefaultConfig.Create(new[] { @"E:\proj\alpha" }));
         Assert.True(File.Exists(FilePath));
-        Assert.Contains(config.Items, i => i.Kind == ItemKind.Project && i.Name == "alpha" && i.OnQuickBar);
+        Assert.Contains(config.Items, i => i.Kind == ItemKind.Folder && i.Name == "alpha" && i.OnQuickBar);
         Assert.Equal(5, config.Clocks.Count);
     }
 
