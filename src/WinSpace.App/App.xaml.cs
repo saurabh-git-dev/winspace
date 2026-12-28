@@ -14,6 +14,32 @@ public partial class App : Application
 
     public static AppController Controller { get; private set; } = null!;
 
+    private async System.Threading.Tasks.Task CheckWriter()
+    {
+        try
+        {
+            if (!LocalWriter.IsDownloaded)
+            {
+                Log.Info("check-writer: model not downloaded");
+                return;
+            }
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var result = await LocalWriter.ImproveAsync("He go to the office every day and he dont like the new chairs.", System.Threading.CancellationToken.None);
+            var memory = System.Diagnostics.Process.GetCurrentProcess().PrivateMemorySize64 / 1048576;
+            Log.Info($"check-writer: {(result is null ? "no result" : "ok")} in {sw.ElapsedMilliseconds} ms, {memory} MB; " + (result ?? ""));
+            LocalWriter.Unload();
+            Log.Info($"check-writer: after unload {System.Diagnostics.Process.GetCurrentProcess().PrivateMemorySize64 / 1048576} MB");
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex);
+        }
+        finally
+        {
+            Shutdown();
+        }
+    }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -22,6 +48,13 @@ public partial class App : Application
             Log.Error(args.Exception);
             args.Handled = true;
         };
+
+        if (Array.IndexOf(e.Args, "--check-writer") >= 0)
+        {
+            // Runs the writing model once on a made-up sentence, logs the timing, then exits (checks an install).
+            _ = CheckWriter();
+            return;
+        }
 
         var snapshot = Array.IndexOf(e.Args, "--snapshot");
         if (snapshot >= 0)

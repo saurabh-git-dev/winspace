@@ -316,13 +316,14 @@ internal sealed class FieldBadgeWatcher : IDisposable
         try
         {
             var model = await _spell.ReviewAsync(text);
-            if (model.Items.Count == 0)
+            var improve = _config().Spelling.Improve;
+            if (model.Items.Count == 0 && !improve)
             {
                 Toast.Show("No mistakes found", anchor);
                 return;
             }
 
-            var result = await ReviewCard.AskAsync(model, anchor, _spell.AddToDictionary);
+            var result = await ReviewCard.AskAsync(model, anchor, _spell.AddToDictionary, improve);
 
             // Back to the app and the box.
             Native.ForceForeground(window);

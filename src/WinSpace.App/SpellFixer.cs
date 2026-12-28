@@ -204,20 +204,21 @@ internal sealed class SpellFixer : IDisposable
                     ? await Task.Run(() => _harper.CheckAsync(body))
                     : Array.Empty<GrammarFinding>();
                 var model = ReviewModel.Build(body, CheckText(body), grammar);
-                if (model.Items.Count == 0)
+                var improve = _config().Spelling.Improve;
+                if (model.Items.Count == 0 && !improve)
                 {
                     Toast.Show("No mistakes found", anchor);
                     return;
                 }
 
                 string? result;
-                if (model.AllSure)
+                if (model.AllSure && model.Items.Count > 0)
                 {
                     result = model.Result();
                 }
                 else
                 {
-                    result = await ReviewCard.AskAsync(model, anchor, AddToDictionary);
+                    result = await ReviewCard.AskAsync(model, anchor, AddToDictionary, improve);
                     Native.ForceForeground(target); // back to the app that still has the selection
                     await Task.Delay(80);
                     if (result is null) return; // cancelled

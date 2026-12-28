@@ -1934,6 +1934,9 @@ public sealed class AppController : Observable, IDisposable
                     new GrammarFinding(38, 4, "Did you mean “here”?", new[] { "here" }),
                 });
             SnapshotRenderer.Render(ReviewCard.ContentForSnapshot(review), double.PositiveInfinity, Path.Combine(folder, "review-card.png"));
+            review.Items[2].Selected = 0; // "can"
+            review.Rewrite = "This is an apple, and I can see it from here.";
+            SnapshotRenderer.Render(ReviewCard.ContentForSnapshot(review), double.PositiveInfinity, Path.Combine(folder, "review-improved.png"));
             SnapshotRenderer.Render(FieldBadge.SnapshotRow(), double.PositiveInfinity, Path.Combine(folder, "badges.png"));
         }
         {

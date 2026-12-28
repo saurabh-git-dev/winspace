@@ -185,6 +185,9 @@ public sealed class SpellingConfig
     /// <summary>Grammar checks with Harper (offline) when you fix a selection.</summary>
     public bool Grammar { get; set; } = true;
 
+    /// <summary>Trial: an Improve button on the review card that rewrites the text with a small model on this PC.</summary>
+    public bool Improve { get; set; } = true;
+
     /// <summary>The fix-spelling key takes a screenshot when you are not in a text field.</summary>
     public bool ScreenshotWhenNoText { get; set; } = true;
 

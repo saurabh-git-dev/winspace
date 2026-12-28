@@ -50,6 +50,8 @@
 
   <ItemGroup>
     <!-- Direct3D 11 for cropping recorded frames on the graphics card (MIT). -->
+    <PackageReference Include="LLamaSharp" Version="1.1.2" />
+    <PackageReference Include="LLamaSharp.Backend.Cpu" Version="1.1.2" />
     <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
   </ItemGroup>
 
@@ -57,4 +59,11 @@
     <ProjectReference Include="..\WinSpace.Core\WinSpace.Core.csproj" />
   </ItemGroup>
 
+  <!-- Improve writing uses text only: leave out llama.cpp's image part (mtmd, ~4 MB per CPU variant). -->
+  <Target Name="DropLlamaImageLibrary" AfterTargets="Publish">
+    <ItemGroup>
+      <_MtmdFiles Include="$(PublishDir)runtimes\**\mtmd.dll" />
+    </ItemGroup>
+    <Delete Files="@(_MtmdFiles)" />
+  </Target>
 </Project>

@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -14,6 +15,7 @@ namespace WinSpace;
 /// <summary>
 /// Shows the selected text with every fix marked: green = sure spelling fix, amber = check this word,
 /// blue = grammar. Click a mark (or Tab to it) to pick another option or keep your text; Enter applies all.
+/// With "Improve writing" on, Improve (I) asks the local writing model for a rewrite and shows what it changed.
 /// </summary>
 internal sealed class ReviewCard : Window
 {
@@ -28,13 +30,26 @@ internal sealed class ReviewCard : Window
     private readonly Native.POINT _anchor;
     private readonly TextBlock _text = new();
     private readonly StackPanel _detail = new();
+    private readonly TextBlock _title = new();
+    private readonly StackPanel _counts = new();
+    private readonly StackPanel _buttons = new();
+    private readonly TextBlock _hint = new();
+    private readonly bool _canImprove;
+    private readonly CancellationTokenSource _cancel = new();
     private int _active;
 
-    private ReviewCard(ReviewModel model, Native.POINT anchor, Action<string>? addToDictionary)
+    /// <summary>What the card is doing about "Improve", if anything.</summary>
+    private enum Writing { None, AskDownload, Downloading, Working, Shown, Failed }
+    private Writing _writing;
+    private string _writingError = "";
+    private System.Windows.Threading.DispatcherTimer? _progressTimer;
+
+    private ReviewCard(ReviewModel model, Native.POINT anchor, Action<string>? addToDictionary, bool canImprove)
     {
         _model = model;
         _anchor = anchor;
         _addToDictionary = addToDictionary;
+        _canImprove = canImprove;
         _active = Math.Max(0, model.Items.ToList().FindIndex(i => i.Kind != ReviewKind.Spelling));
 
         WindowStyle = WindowStyle.None;
@@ -53,16 +68,21 @@ internal sealed class ReviewCard : Window
         Loaded += (_, _) => Place();
     }
 
-    /// <returns>The fixed text, or null when cancelled.</returns>
-    internal static Task<string?> AskAsync(ReviewModel model, Native.POINT anchor, Action<string>? addToDictionary)
+    /// <returns>The fixed (or improved: see <see cref="ReviewModel.Rewrite"/>) text, or null when cancelled.</returns>
+    internal static Task<string?> AskAsync(ReviewModel model, Native.POINT anchor, Action<string>? addToDictionary, bool canImprove)
     {
-        var card = new ReviewCard(model, anchor, addToDictionary) { Opacity = 0 };
+        var card = new ReviewCard(model, anchor, addToDictionary, canImprove) { Opacity = 0 };
         card.Show();
         return card._result.Task;
     }
 
     /// <summary>For snapshot mode.</summary>
-    internal static FrameworkElement ContentForSnapshot(ReviewModel model) => (FrameworkElement)new ReviewCard(model, default, null).Content;
+    internal static FrameworkElement ContentForSnapshot(ReviewModel model)
+    {
+        var card = new ReviewCard(model, default, null, true);
+        if (model.Rewrite is not null) card.SetWriting(Writing.Shown);
+        return (FrameworkElement)card.Content;
+    }
 
     // ------------------------------------------------------------------ layout
 
@@ -76,30 +96,16 @@ internal sealed class ReviewCard : Window
 
         // Header: title and counts.
         var header = new DockPanel { Margin = new Thickness(4, 0, 0, 10) };
-        var counts = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        void Count(ReviewKind kind, string label, Color color)
-        {
-            var n = _model.Items.Count(i => i.Kind == kind);
-            if (n == 0) return;
-            counts.Children.Add(new Border
-            {
-                Margin = new Thickness(6, 0, 0, 0),
-                Padding = new Thickness(8, 2, 8, 3),
-                CornerRadius = new CornerRadius(9),
-                Background = new SolidColorBrush(Color.FromArgb(0x30, color.R, color.G, color.B)),
-                Child = new TextBlock { Text = $"{n} {label}", FontSize = 11, FontFamily = font, Foreground = new SolidColorBrush(color) },
-            });
-        }
-        Count(ReviewKind.Spelling, "spelling", Green);
-        Count(ReviewKind.Unsure, "to check", Amber);
-        Count(ReviewKind.Grammar, "grammar", Blue);
-        DockPanel.SetDock(counts, Dock.Right);
-        header.Children.Add(counts);
-        header.Children.Add(new TextBlock
-        {
-            Text = "Review fixes", FontSize = 14, FontWeight = FontWeights.SemiBold, FontFamily = font,
-            Foreground = (Brush)res["TextBrush"], VerticalAlignment = VerticalAlignment.Center,
-        });
+        _counts.Orientation = Orientation.Horizontal;
+        _counts.VerticalAlignment = VerticalAlignment.Center;
+        DockPanel.SetDock(_counts, Dock.Right);
+        header.Children.Add(_counts);
+        _title.FontSize = 14;
+        _title.FontWeight = FontWeights.SemiBold;
+        _title.FontFamily = font;
+        _title.Foreground = (Brush)res["TextBrush"];
+        _title.VerticalAlignment = VerticalAlignment.Center;
+        header.Children.Add(_title);
         root.Children.Add(header);
 
         // The text with its marks.
@@ -122,18 +128,15 @@ internal sealed class ReviewCard : Window
 
         // Footer.
         var footer = new DockPanel { Margin = new Thickness(2, 12, 0, 0), LastChildFill = true };
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal };
-        var cancel = Chip("Cancel", false, () => Finish(null));
-        var apply = Chip("Apply all", true, () => Finish(_model.Result()));
-        buttons.Children.Add(cancel);
-        buttons.Children.Add(apply);
-        DockPanel.SetDock(buttons, Dock.Right);
-        footer.Children.Add(buttons);
-        footer.Children.Add(new TextBlock
-        {
-            Text = "Tab next · 1–5 choose · K keep mine · Enter apply · Esc cancel",
-            FontSize = 11, FontFamily = font, Foreground = subtle, VerticalAlignment = VerticalAlignment.Center,
-        });
+        _buttons.Orientation = Orientation.Horizontal;
+        DockPanel.SetDock(_buttons, Dock.Right);
+        footer.Children.Add(_buttons);
+        _hint.FontSize = 11;
+        _hint.FontFamily = font;
+        _hint.Foreground = subtle;
+        _hint.VerticalAlignment = VerticalAlignment.Center;
+        _hint.TextWrapping = TextWrapping.Wrap;
+        footer.Children.Add(_hint);
         root.Children.Add(footer);
 
         return new Border
@@ -152,8 +155,15 @@ internal sealed class ReviewCard : Window
     /// <summary>Redraws the text and the detail panel after any change.</summary>
     private void Render()
     {
-        var text = _model.Text;
+        RenderHeader();
+        RenderFooter();
         _text.Inlines.Clear();
+        if (_writing == Writing.Shown && _model.Rewrite is not null)
+        {
+            RenderRewrite();
+            return;
+        }
+        var text = _model.Text;
         var pos = 0;
         for (var i = 0; i < _model.Items.Count; i++)
         {
@@ -163,6 +173,82 @@ internal sealed class ReviewCard : Window
             pos = item.Start + item.Length;
         }
         if (pos < text.Length) _text.Inlines.Add(new Run(text[pos..]));
+        RenderDetail();
+    }
+
+    private void RenderHeader()
+    {
+        var font = (FontFamily)Application.Current.Resources["UiFont"];
+        _counts.Children.Clear();
+        void Count(string label, Color color)
+        {
+            _counts.Children.Add(new Border
+            {
+                Margin = new Thickness(6, 0, 0, 0),
+                Padding = new Thickness(8, 2, 8, 3),
+                CornerRadius = new CornerRadius(9),
+                Background = new SolidColorBrush(Color.FromArgb(0x30, color.R, color.G, color.B)),
+                Child = new TextBlock { Text = label, FontSize = 11, FontFamily = font, Foreground = new SolidColorBrush(color) },
+            });
+        }
+        if (_writing == Writing.Shown)
+        {
+            _title.Text = "Improved";
+            Count("trial", Grey);
+            return;
+        }
+        _title.Text = _model.Items.Count == 0 ? "No mistakes found" : "Review fixes";
+        foreach (var (kind, label, color) in new[] { (ReviewKind.Spelling, "spelling", Green), (ReviewKind.Unsure, "to check", Amber), (ReviewKind.Grammar, "grammar", Blue) })
+        {
+            var n = _model.Items.Count(i => i.Kind == kind);
+            if (n > 0) Count($"{n} {label}", color);
+        }
+    }
+
+    private void RenderFooter()
+    {
+        _buttons.Children.Clear();
+        var busy = _writing is Writing.Downloading or Writing.Working;
+        if (_canImprove && _writing is Writing.None or Writing.Failed)
+            _buttons.Children.Add(Chip("✦  Improve", false, Improve));
+        if (_writing == Writing.Shown)
+            _buttons.Children.Add(Chip("Back to fixes", false, BackToFixes));
+        _buttons.Children.Add(Chip("Cancel", false, () => Finish(null)));
+        if (!busy)
+            _buttons.Children.Add(Chip(_writing == Writing.Shown ? "Use this" : _model.Items.Count == 0 ? "Done" : "Apply all", true, () => Finish(_model.Result())));
+
+        _hint.Text = _writing switch
+        {
+            Writing.Shown => "Enter use this · B back · Esc cancel",
+            _ when _model.Items.Count == 0 => _canImprove ? "I improve · Esc close" : "Esc close",
+            _ => _canImprove ? "Tab next · 1–5 choose · K keep · I improve · Enter apply" : "Tab next · 1–5 choose · K keep mine · Enter apply · Esc cancel",
+        };
+    }
+
+    /// <summary>The rewrite against the fixed text: removed words struck through, new ones highlighted.</summary>
+    private void RenderRewrite()
+    {
+        foreach (var (kind, piece) in WordDiff.Compute(_model.Fixed(), _model.Rewrite!))
+        {
+            switch (kind)
+            {
+                case DiffKind.Same:
+                    _text.Inlines.Add(new Run(piece));
+                    break;
+                case DiffKind.Removed:
+                    if (piece.Trim().Length == 0) break; // a space that went: nothing to show
+                    _text.Inlines.Add(new Run(piece) { Foreground = new SolidColorBrush(Grey), TextDecorations = TextDecorations.Strikethrough });
+                    break;
+                case DiffKind.Added:
+                    _text.Inlines.Add(new Run(piece)
+                    {
+                        Foreground = new SolidColorBrush(Blue),
+                        Background = new SolidColorBrush(Color.FromArgb(0x26, Blue.R, Blue.G, Blue.B)),
+                        FontWeight = FontWeights.SemiBold,
+                    });
+                    break;
+            }
+        }
         RenderDetail();
     }
 
@@ -201,9 +287,14 @@ internal sealed class ReviewCard : Window
     private void RenderDetail()
     {
         _detail.Children.Clear();
-        if (_model.Items.Count == 0) return;
         var res = Application.Current.Resources;
         var font = (FontFamily)res["UiFont"];
+        if (_writing != Writing.None)
+        {
+            RenderWriting(font);
+            return;
+        }
+        if (_model.Items.Count == 0) return;
         var item = _model.Items[_active];
         var color = ColorOf(item);
 
@@ -227,6 +318,132 @@ internal sealed class ReviewCard : Window
                 Choose(-1);
             }));
         _detail.Children.Add(options);
+    }
+
+    private void RenderWriting(FontFamily font)
+    {
+        var res = Application.Current.Resources;
+        TextBlock Line(string text, Brush? color = null) => new()
+        {
+            Text = text, FontSize = 12, FontFamily = font, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 0, 0, 8),
+            Foreground = color ?? (Brush)res["SubtleTextBrush"],
+        };
+        switch (_writing)
+        {
+            case Writing.AskDownload:
+                _detail.Children.Add(Line($"Improve uses a small writing model (Qwen2.5 1.5B) that runs on this PC. It needs a one-time download of {Writer.SizeText} from Hugging Face. Your text never leaves this PC.", (Brush)res["TextBrush"]));
+                var ask = new WrapPanel();
+                ask.Children.Add(Chip($"Download ({Writer.SizeText})", true, StartDownload));
+                ask.Children.Add(Chip("Not now", false, BackToFixes));
+                _detail.Children.Add(ask);
+                break;
+            case Writing.Downloading:
+                _detail.Children.Add(Line($"Downloading the writing model… {LocalWriter.DownloadProgress:0%} of {Writer.SizeText}. It keeps going if you close this card."));
+                _detail.Children.Add(new ProgressBar { Height = 4, Maximum = 1, Value = LocalWriter.DownloadProgress, Margin = new Thickness(2, 0, 2, 8), Foreground = (Brush)res["AccentBrush"], Background = (Brush)res["CardBrush"], BorderThickness = new Thickness(0) });
+                var stop = new WrapPanel();
+                stop.Children.Add(Chip("Stop download", false, () => { LocalWriter.CancelDownload(); }));
+                _detail.Children.Add(stop);
+                break;
+            case Writing.Working:
+                _detail.Children.Add(Line("Improving on this PC…"));
+                _detail.Children.Add(new ProgressBar { Height = 4, IsIndeterminate = true, Margin = new Thickness(2, 0, 2, 8), Foreground = (Brush)res["AccentBrush"], Background = (Brush)res["CardBrush"], BorderThickness = new Thickness(0) });
+                break;
+            case Writing.Shown:
+                _detail.Children.Add(Line("A suggested rewrite (trial). Read it before you use it: it can change what you meant."));
+                break;
+            case Writing.Failed:
+                _detail.Children.Add(Line(_writingError, new SolidColorBrush(Amber)));
+                break;
+        }
+    }
+
+    // ------------------------------------------------------------------ improve
+
+    private void Improve()
+    {
+        if (!_canImprove || _writing is Writing.Downloading or Writing.Working) return;
+        if (_model.Fixed().Length > Writer.MaxChars)
+        {
+            Fail($"Too long to improve here ({_model.Fixed().Length:N0} characters). Select a part, up to {Writer.MaxChars:N0}.");
+            return;
+        }
+        if (LocalWriter.IsDownloading) WatchDownload();
+        else if (!LocalWriter.IsDownloaded) SetWriting(Writing.AskDownload);
+        else _ = RunImprove();
+    }
+
+    private void StartDownload()
+    {
+        _ = LocalWriter.DownloadAsync();
+        WatchDownload();
+    }
+
+    /// <summary>Shows the download's progress, then improves once it's in.</summary>
+    private async void WatchDownload()
+    {
+        SetWriting(Writing.Downloading);
+        _progressTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        _progressTimer.Tick += (_, _) => { if (_writing == Writing.Downloading) RenderDetail(); };
+        _progressTimer.Start();
+        try
+        {
+            await LocalWriter.DownloadAsync();
+            _progressTimer.Stop();
+            if (!_result.Task.IsCompleted) await RunImprove();
+        }
+        catch (OperationCanceledException)
+        {
+            _progressTimer.Stop();
+            if (!_result.Task.IsCompleted) BackToFixes();
+        }
+        catch (Exception ex)
+        {
+            _progressTimer.Stop();
+            Log.Error(ex);
+            Fail(ex is System.IO.InvalidDataException ? ex.Message : "The download didn't finish. Check the connection and try again.");
+        }
+    }
+
+    private async Task RunImprove()
+    {
+        SetWriting(Writing.Working);
+        try
+        {
+            var rewrite = await LocalWriter.ImproveAsync(_model.Fixed(), _cancel.Token);
+            if (_result.Task.IsCompleted) return;
+            if (rewrite is null || rewrite == _model.Fixed())
+            {
+                Fail(rewrite is null ? "The writing model didn't come back with anything usable. Try again." : "The writing model had nothing to improve.");
+                return;
+            }
+            _model.Rewrite = rewrite;
+            SetWriting(Writing.Shown);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Log.Error(ex);
+            Fail("The writing model couldn't run on this PC.");
+        }
+    }
+
+    private void BackToFixes()
+    {
+        _model.Rewrite = null;
+        SetWriting(Writing.None);
+    }
+
+    private void Fail(string message)
+    {
+        _model.Rewrite = null;
+        _writingError = message;
+        SetWriting(Writing.Failed);
+    }
+
+    private void SetWriting(Writing state)
+    {
+        _writing = state;
+        Render();
     }
 
     private static Color ColorOf(ReviewItem item) => item.Kind switch
@@ -268,7 +485,7 @@ internal sealed class ReviewCard : Window
 
     private void OnKey(object sender, KeyEventArgs e)
     {
-        var count = _model.Items.Count;
+        var count = _writing == Writing.None ? _model.Items.Count : 0; // marks are only picked while they show
         var n = e.Key is >= Key.D1 and <= Key.D9 ? e.Key - Key.D1 : e.Key is >= Key.NumPad1 and <= Key.NumPad9 ? e.Key - Key.NumPad1 : -1;
         if (e.Key == Key.Tab && count > 0)
         {
@@ -278,6 +495,9 @@ internal sealed class ReviewCard : Window
         }
         else if (n >= 0 && count > 0 && n < _model.Items[_active].Choices.Count) Choose(n);
         else if (e.Key == Key.K && count > 0) Choose(-1);
+        else if (e.Key == Key.I && _canImprove && _writing is Writing.None or Writing.Failed) Improve();
+        else if (e.Key == Key.B && _writing is Writing.Shown or Writing.Failed or Writing.AskDownload) BackToFixes();
+        else if (e.Key == Key.Enter && _writing is Writing.Downloading or Writing.Working) { }
         else if (e.Key == Key.Enter) Finish(_model.Result());
         else if (e.Key == Key.Escape) Finish(null);
         else return;
@@ -304,6 +524,9 @@ internal sealed class ReviewCard : Window
     private void Finish(string? result)
     {
         if (!_result.TrySetResult(result)) return;
+        _cancel.Cancel(); // a rewrite under way stops; a download carries on for next time
+        _progressTimer?.Stop();
+        if (result is null) _model.Rewrite = null;
         Close();
     }
 }

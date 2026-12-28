@@ -60,12 +60,20 @@ public sealed class ReviewModel
     /// <summary>True when there is nothing to ask: every item is a sure spelling fix.</summary>
     public bool AllSure => Items.All(i => i.Kind == ReviewKind.Spelling);
 
-    public string Result() => SmartSpeller.Apply(Text, Edits());
+    /// <summary>A rewrite of the whole text ("Improve writing"); when set, it replaces the text instead of the fixes.</summary>
+    public string? Rewrite { get; set; }
 
-    /// <summary>The chosen fixes, as edits to <see cref="Text"/>.</summary>
-    public IEnumerable<TextEdit> Edits() => Items.Where(i => i.Changed).Select(i => new TextEdit(i.Start, i.Length, i.Current));
+    /// <summary>The text with the chosen fixes, before any rewrite.</summary>
+    public string Fixed() => SmartSpeller.Apply(Text, Items.Where(i => i.Changed).Select(i => new TextEdit(i.Start, i.Length, i.Current)));
 
-    public IEnumerable<string> ChangeSummary() => Items.Where(i => i.Changed).Select(i => $"{i.Original.Trim()} → {i.Current.Trim()}");
+    public string Result() => Rewrite ?? Fixed();
+
+    /// <summary>The chosen fixes (or the rewrite), as edits to <see cref="Text"/>.</summary>
+    public IEnumerable<TextEdit> Edits() => Rewrite is not null
+        ? new[] { new TextEdit(0, Text.Length, Rewrite) }
+        : Items.Where(i => i.Changed).Select(i => new TextEdit(i.Start, i.Length, i.Current));
+
+    public IEnumerable<string> ChangeSummary() => Rewrite is not null ? new[] { "Improved" } : Items.Where(i => i.Changed).Select(i => $"{i.Original.Trim()} → {i.Current.Trim()}");
 
     /// <summary>
     /// Combines spelling issues and grammar findings. Where they overlap, spelling wins (it is more specific);

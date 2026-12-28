@@ -6,7 +6,7 @@
 - **Search the whole PC**: apps, folders and files, ranked by what you pick; wildcards like `*.pdf` or `report*2024`; its own fast index of your other drives.
 - **Screenshots around the cursor**: one key, no waiting; a small editor to mark them up.
 - **Screen recording**: an area (even across displays, movable while recording), a window, a display or all of them; pause, microphone and PC sound; MP4 with Windows' own encoders.
-- **Spelling and grammar anywhere you type**: hover a word for fixes, a badge on text boxes, offline grammar with [Harper](https://github.com/Automattic/harper). Password fields are never touched.
+- **Spelling and grammar anywhere you type**: hover a word for fixes, a badge on text boxes, offline grammar with [Harper](https://github.com/Automattic/harper), and (trial) **Improve**: a small model rewrites your text on your own PC. Password fields are never touched.
 - **World clocks, CPU / memory / GPU, lock button**, and an Appearance page to size and place it all your way.
 
 Everything runs locally: no account, no cloud, no telemetry.
@@ -50,6 +50,7 @@ The pictures in `docs/` come from `WinSpace.exe --snapshot docs`, which uses mad
 | Send panel back to the desktop | `Esc`, the ↓ button, or click anywhere else |
 | Run a quick bar item | Click, or press `1`–`9` while the bar is open |
 | Review card (selections) | Select a sentence or paragraph and press `Ctrl + Shift + Z`. If everything is a sure spelling fix it's applied at once; otherwise a card shows your text with marks: green = spelling fixed, amber = check this word, blue = grammar (from Harper, offline). Click a mark or `Tab` to it, `1`–`5` picks, `K` keeps yours, **Apply all** / `Enter` pastes everything, `Esc` cancels. Grammar off with `"grammar": false` |
+| Improve writing (trial) | **Improve** (`I`) on the review card rewrites the text with [Qwen2.5 1.5B Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF), on your CPU: about 1–2 s, words it changed highlighted; **Use this** pastes it, **Back to fixes** returns. The model (1.1 GB, checksum-pinned) downloads the first time, after asking. It loads only when you click Improve (about 1.2 GB of memory) and leaves memory a minute later. Text never leaves your PC. Off with `"improve": false`; delete the model in Settings |
 | Text-box badge | Click into a text box and a small round badge sits on its corner: ✓ = no mistakes, amber number = spelling to fix, blue number = grammar only. It rechecks about a second after you stop typing. Click it to open the review card for the whole box; **Apply all** replaces the box's text (`Ctrl+Z` undoes). Drag it to another spot; the spot is remembered per app. Off with `"badge": false` |
 | Hover spell check | Rest the mouse on a misspelled word in the field you're typing in (~0.7 s): a small card offers fixes. Click one to replace the word, add it to your dictionary, or × to dismiss. It never takes focus. Works where apps expose their text to Windows (Notepad, Word, Outlook, Edge, Chrome, most Windows apps); VS Code, many Electron apps and terminals don't, so use the hotkey there. Off with `"hoverCheck": false`; timing with `"hoverDelayMs"` |
 | Screenshot around the cursor | `Ctrl + Alt + Z`: screen freezes, box follows the mouse, scroll to resize (`Shift` width, `Ctrl` height), click or `Enter` saves and copies, `Esc` cancels |
@@ -119,7 +120,7 @@ Runs the tests, publishes a build for the .NET 10 Desktop Runtime (setup checks 
 - `WinSpace-Setup-<version>.exe`: installer for the current user (no admin), into `%LOCALAPPDATA%\Programs\WinSpace`, with a Start menu entry, optional desktop shortcut and optional start with Windows. Uninstall from Windows Settings → Apps; settings in `%USERPROFILE%\.winspace` are kept.
 - `WinSpace-<version>-portable.zip`: the same files, run `WinSpace.exe` from anywhere.
 
-The installer is about 20 MB. Needs the .NET 10 SDK and [Inno Setup 6](https://jrsoftware.org/isinfo.php). Grammar checks need Harper: `.\scripts\get-harper.ps1` downloads the official build and checks it. The version comes from the latest release tag, e.g. `v1.2.0` (or pass `-Version 1.2.0`): you never edit it by hand.
+The installer is about 24 MB. Needs the .NET 10 SDK and [Inno Setup 6](https://jrsoftware.org/isinfo.php). Grammar checks need Harper: `.\scripts\get-harper.ps1` downloads the official build and checks it. The version comes from the latest release tag, e.g. `v1.2.0` (or pass `-Version 1.2.0`): you never edit it by hand.
 
 ### Releases on GitHub
 
@@ -136,4 +137,4 @@ Every downloaded tool is pinned by checksum (`scripts/install-semantic-release.s
 
 ## License
 
-[MIT](LICENSE). Bundled third-party parts keep their own licences (Harper: Apache 2.0; word lists: MIT and CC BY-SA 4.0); see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+[MIT](LICENSE). Bundled third-party parts keep their own licences (Harper: Apache 2.0; LLamaSharp and llama.cpp: MIT; word lists: MIT and CC BY-SA 4.0; the downloaded Qwen2.5 model: Apache 2.0); see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
