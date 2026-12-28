@@ -105,6 +105,15 @@ internal sealed class CaptureChipWindow : Window
         actions.Children.Add(ActionButton("\uE838", "Show in folder", folder, accent: false));
         var hover = new Grid { Background = new SolidColorBrush(Color.FromArgb(0x70, 0, 0, 0)), Opacity = 0 };
         hover.Children.Add(actions);
+        // A small × in the corner closes it now.
+        var close = new Button
+        {
+            Style = Res<Style>("FlatButton"), Padding = new Thickness(0), ToolTip = "Close", Cursor = Cursors.Hand,
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 5, 0),
+            Content = RoundGlyph("\uE8BB", 20, 8, Color.FromArgb(0x99, 0, 0, 0), Brushes.White),
+        };
+        close.Click += (_, _) => Hide(fast: false);
+        hover.Children.Add(close);
 
         var face = new Grid { Width = CardWidth, Height = _cardHeight, Background = new SolidColorBrush(Color.FromArgb(0xFF, 0x1C, 0x1C, 0x1C)), Cursor = Cursors.Hand };
         face.Children.Add(content);

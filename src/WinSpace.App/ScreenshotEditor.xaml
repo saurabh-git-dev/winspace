@@ -29,7 +29,7 @@
         </StackPanel>
 
         <StackPanel Orientation="Horizontal">
-          <RadioButton x:Name="CropTool" Style="{StaticResource ToolToggle}" GroupName="tool" ToolTip="Crop: drag over the part to keep (C)" Checked="Tool_Checked">
+          <RadioButton x:Name="CropTool" Style="{StaticResource ToolToggle}" GroupName="tool" ToolTip="Crop: drag over the part to keep (C). Right-drag crops with any tool." Checked="Tool_Checked">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="&#xE7A8;" Style="{StaticResource IconText}" FontSize="14"/>
               <TextBlock Text="Crop" FontSize="12" Margin="6,0,0,0"/>
@@ -85,7 +85,8 @@
           <Image x:Name="BaseImage" Stretch="Fill"/>
           <Canvas x:Name="Marks" IsHitTestVisible="False"/>
           <Canvas x:Name="Live" Background="Transparent" Cursor="Cross"
-                  MouseLeftButtonDown="Live_MouseDown" MouseMove="Live_MouseMove" MouseLeftButtonUp="Live_MouseUp"/>
+                  MouseLeftButtonDown="Live_MouseDown" MouseMove="Live_MouseMove" MouseLeftButtonUp="Live_MouseUp"
+                  MouseRightButtonDown="Live_RightDown" MouseRightButtonUp="Live_RightUp"/>
         </Grid>
       </Viewbox>
     </Grid>

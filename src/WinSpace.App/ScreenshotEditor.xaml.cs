@@ -119,6 +119,7 @@ public partial class ScreenshotEditor : Window
 
     private void Live_MouseDown(object sender, MouseButtonEventArgs e)
     {
+        if (Live.IsMouseCaptured) return; // a right-drag crop is under way
         _start = e.GetPosition(Surface);
         Live.CaptureMouse();
         var brush = new SolidColorBrush(_color);
@@ -127,15 +128,7 @@ public partial class ScreenshotEditor : Window
         switch (_tool)
         {
             case Tool.Crop:
-                _cropRect = new Rectangle
-                {
-                    Stroke = Brushes.White,
-                    StrokeThickness = Math.Max(1.5, Thickness / 2),
-                    StrokeDashArray = new DoubleCollection { 4, 3 },
-                    Fill = new SolidColorBrush(Color.FromArgb(0x30, 0x4C, 0xC2, 0xFF)),
-                };
-                Live.Children.Add(_cropRect);
-                PlaceRect(_cropRect, _start, _start);
+                StartCrop();
                 return;
 
             case Tool.Pen or Tool.Highlight:
@@ -166,6 +159,35 @@ public partial class ScreenshotEditor : Window
                 break;
         }
         if (_drawing is not null) Marks.Children.Add(_drawing);
+    }
+
+    private void StartCrop()
+    {
+        _cropRect = new Rectangle
+        {
+            Stroke = Brushes.White,
+            StrokeThickness = Math.Max(1.5, Thickness / 2),
+            StrokeDashArray = new DoubleCollection { 4, 3 },
+            Fill = new SolidColorBrush(Color.FromArgb(0x30, 0x4C, 0xC2, 0xFF)),
+        };
+        Live.Children.Add(_cropRect);
+        PlaceRect(_cropRect, _start, _start);
+    }
+
+    /// <summary>Right-drag crops with any tool: no need to switch to Crop and back.</summary>
+    private void Live_RightDown(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        if (Live.IsMouseCaptured) return; // already drawing with the left button
+        _start = e.GetPosition(Surface);
+        Live.CaptureMouse();
+        StartCrop();
+    }
+
+    private void Live_RightUp(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        if (_cropRect is not null) Live_MouseUp(sender, e);
     }
 
     private void Live_MouseMove(object sender, MouseEventArgs e)
@@ -298,7 +320,7 @@ public partial class ScreenshotEditor : Window
             : sender == HighlightTool ? Tool.Highlight
             : Tool.Pen;
         if (StatusText is not null)
-            StatusText.Text = _tool == Tool.Crop ? "Drag over the part you want to keep" : $"{_tool}: drag on the image";
+            StatusText.Text = _tool == Tool.Crop ? "Drag over the part you want to keep" : $"{_tool}: drag on the image · right-drag to crop";
     }
 
     private void Color_Checked(object sender, RoutedEventArgs e)
