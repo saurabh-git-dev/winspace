@@ -914,6 +914,7 @@ public sealed class AppController : Observable, IDisposable
 
     public void StartCapture()
     {
+        CaptureChipWindow.Dismiss(); // the last card stays out of the new shot
         _quick?.Hide(); // even when pinned: keep it out of the shot, it comes back after
         _panel?.SendToDesktop();
         // Let the quick bar fade out before freezing the screen.
@@ -953,10 +954,82 @@ public sealed class AppController : Observable, IDisposable
     private readonly HashSet<string> _closedMedia = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, TimeSpan> _recordingLengths = new(StringComparer.OrdinalIgnoreCase);
 
-    public void OnCaptured(string file)
+    /// <param name="area">Where the screenshot was on screen, in pixels: the card's picture flies in from there.</param>
+    public void OnCaptured(string file, PixelRect? area = null)
     {
         RefreshRecent();
-        Notify("Screenshot saved", (Config.Screenshot.CopyToClipboard ? "Copied. " : "") + "Edit it from the panel.");
+        var copied = Config.Screenshot.CopyToClipboard;
+        if (!Config.Screenshot.ShowChip)
+        {
+            Notify("Screenshot saved", (copied ? "Copied. " : "") + "Edit it from the panel.");
+            return;
+        }
+        try
+        {
+            var (width, height) = ImageFiles.Size(file);
+            var picture = ImageFiles.Load(file, decodeWidth: width > 1600 ? 1600 : 0);
+            var media = MakeMediaRow(new MediaFile(file, DateTime.UtcNow, false), File.GetLastWriteTimeUtc(file));
+            CaptureChipWindow.Show(picture, video: false, "Screenshot saved", $"{width}×{height}" + (copied ? " · copied" : ""), area,
+                () => OpenMedia(media), () => CopyMedia(media), () => ShowMediaInFolder(media));
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex);
+            Notify("Screenshot saved", (copied ? "Copied. " : "") + "Edit it from the panel.");
+        }
+    }
+
+    /// <summary>The card after a recording: its last frame (taken from the screen) flies in from where it was recorded.</summary>
+    private void ShowRecordingChip(string path, TimeSpan elapsed, bool copied, PixelRect? area, ImageSource? lastFrame)
+    {
+        var detail = $"{RecordingMath.Elapsed(elapsed)} · {RecordingMath.Size(new FileInfo(path).Length)}" + (copied ? " · copied" : "");
+        try
+        {
+            var picture = lastFrame ?? ShellIcon.Thumbnail(path, 320);
+            if (!Config.Recording.ShowChip || picture is null)
+            {
+                Notify("Recording saved", detail + (copied ? ", paste it anywhere" : ""));
+                return;
+            }
+            var media = MakeMediaRow(new MediaFile(path, DateTime.UtcNow, true), File.GetLastWriteTimeUtc(path));
+            CaptureChipWindow.Show(picture, video: true, "Recording saved", detail, area,
+                () => OpenMedia(media), () => CopyMedia(media), () => ShowMediaInFolder(media));
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex);
+            Notify("Recording saved", detail);
+        }
+    }
+
+    /// <summary>A picture of part of the screen (pixels), at most 1280 wide: the recording's last frame for the card.</summary>
+    private static ImageSource? GrabScreen(PixelRect? area)
+    {
+        if (area is not { Width: > 0, Height: > 0 } r) return null;
+        try
+        {
+            using var shot = new System.Drawing.Bitmap(r.Width, r.Height, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+            using (var g = System.Drawing.Graphics.FromImage(shot))
+                g.CopyFromScreen(r.X, r.Y, 0, 0, new System.Drawing.Size(r.Width, r.Height), System.Drawing.CopyPixelOperation.SourceCopy);
+            var scale = Math.Min(1.0, 1280.0 / r.Width);
+            using var small = scale < 1 ? new System.Drawing.Bitmap(shot, Math.Max(1, (int)(r.Width * scale)), Math.Max(1, (int)(r.Height * scale))) : (System.Drawing.Bitmap)shot.Clone();
+            var hBitmap = small.GetHbitmap();
+            try
+            {
+                var source = Imaging.CreateBitmapSourceFromHBitmap(hBitmap, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+                source.Freeze();
+                return source;
+            }
+            finally
+            {
+                Native.DeleteObject(hBitmap);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex);
+            return null;
+        }
     }
 
     /// <summary>Kept for the editor: a saved edit refreshes the list (and its picture).</summary>
@@ -1089,6 +1162,7 @@ public sealed class AppController : Observable, IDisposable
     private RecordingHud? _recordHud;
     private RecordingFrame? _recordFrame;
     private bool _pickingRecording;
+    private IntPtr _recordingWindow; // the window being recorded, if it's a window: where the card's picture flies from
 
     public bool IsRecording => _recorder is not null;
     public string RecordingFolder => LaunchPlanner.Expand(Config.Recording.SaveFolder);
@@ -1272,6 +1346,7 @@ public sealed class AppController : Observable, IDisposable
     /// <summary>After picking: show the outline (for an area) and the controls with a Start button. Nothing is recorded yet.</summary>
     private async void Prepare(RecordTarget target)
     {
+        CaptureChipWindow.Dismiss(); // keep the last card out of the recording
         await System.Threading.Tasks.Task.Delay(150); // let the picker fade away first
         try
         {
@@ -1324,6 +1399,7 @@ public sealed class AppController : Observable, IDisposable
                 StopRecording(discard: false);
             });
             _recorder = recorder;
+            _recordingWindow = ready.Mode == RecordMode.Window ? ready.Window!.Handle : IntPtr.Zero;
             _ready = null;
             _recordHud?.Attach(recorder);
             RaiseRecording();
@@ -1397,6 +1473,11 @@ public sealed class AppController : Observable, IDisposable
         HideQuickBarFromCapture(false);
         RaiseRecording();
         var elapsed = recorder.Elapsed;
+        // Where it was recorded, for the card's fly-in: the window's place, or the area or display.
+        PixelRect? area = _recordingWindow != IntPtr.Zero && Native.GetWindowRect(_recordingWindow, out var wr)
+            ? new PixelRect(wr.Left, wr.Top, wr.Right - wr.Left, wr.Bottom - wr.Top)
+            : recorder.Region is { Width: > 0 } region ? region : null;
+        _recordingWindow = IntPtr.Zero;
         try
         {
             var path = await recorder.StopAsync();
@@ -1427,8 +1508,7 @@ public sealed class AppController : Observable, IDisposable
             }
             _recordingLengths[path] = elapsed;
             RefreshRecent();
-            Notify("Recording saved",
-                $"{RecordingMath.Elapsed(elapsed)} · {RecordingMath.Size(new FileInfo(path).Length)}" + (copied ? " · copied, paste it anywhere" : ""));
+            ShowRecordingChip(path, elapsed, copied, area, Config.Recording.ShowChip ? GrabScreen(area) : null);
         }
         catch (Exception ex)
         {

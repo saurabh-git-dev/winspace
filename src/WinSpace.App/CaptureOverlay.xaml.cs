@@ -144,7 +144,7 @@ public partial class CaptureOverlay : Window
             cropped.Save(file, Drawing.Imaging.ImageFormat.Png);
             if (_controller.Config.Screenshot.CopyToClipboard)
                 Clipboard.SetImage(ToBitmapSource(cropped));
-            _controller.OnCaptured(file);
+            _controller.OnCaptured(file, new PixelRect(_screen.X + box.X, _screen.Y + box.Y, box.Width, box.Height));
         }
         catch (Exception ex)
         {

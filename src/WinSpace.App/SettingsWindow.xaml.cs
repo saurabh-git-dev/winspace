@@ -507,6 +507,8 @@ public partial class SettingsWindow : Window
                 Horizontal(Number(_c.Screenshot.Width, v => _c.Screenshot.Width = v, CaptureMath.MinSize, 8000), Label("×"),
                     Number(_c.Screenshot.Height, v => _c.Screenshot.Height = v, CaptureMath.MinSize, 8000))),
             Row("Copy to clipboard", "Ready to paste right after you click.", Switch(_c.Screenshot.CopyToClipboard, v => _c.Screenshot.CopyToClipboard = v)),
+            Row("Show a card after each one", "It drops in at the top of the screen to edit, copy or find the picture, then goes away.",
+                Switch(_c.Screenshot.ShowChip, v => _c.Screenshot.ShowChip = v)),
             Row("Save to", null, Horizontal(Field(_c.Screenshot.SaveFolder, v => _c.Screenshot.SaveFolder = v, 290), Pill("Browse…", () =>
             {
                 var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Where to save screenshots" };
@@ -567,6 +569,8 @@ public partial class SettingsWindow : Window
             Row("Start with the microphone on", "Off: switch it on from the timer while recording.", Switch(_c.Recording.Microphone, v => _c.Recording.Microphone = v)),
             Row("Start with PC sound on", "What your speakers play. Off: switch it on from the timer.", Switch(_c.Recording.SystemSound, v => _c.Recording.SystemSound = v)),
             Row("Copy to clipboard", "The MP4 file, ready to paste into a chat or folder.", Switch(_c.Recording.CopyToClipboard, v => _c.Recording.CopyToClipboard = v)),
+            Row("Show a card after each one", "It drops in at the top of the screen to play, copy or find the video, then goes away.",
+                Switch(_c.Recording.ShowChip, v => _c.Recording.ShowChip = v)),
             Row("Save to", null, Horizontal(Field(_c.Recording.SaveFolder, v => _c.Recording.SaveFolder = v, 290), Pill("Browse…", () =>
             {
                 var dlg = new Microsoft.Win32.OpenFolderDialog { Title = "Where to save recordings" };

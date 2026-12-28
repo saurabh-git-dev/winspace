@@ -99,6 +99,9 @@ internal sealed class ScreenRecorder
 
     public string Path => _path;
     public PixelRect Area => _area;
+
+    /// <summary>Where an area or display recording is on screen now (after any moves); empty for a window.</summary>
+    public PixelRect Region => _region;
     public TimeSpan Elapsed => _clock.Elapsed;
     public int Frames => _frames;
     public bool IsPaused { get { lock (_lock) return _rec.IsPaused; } }

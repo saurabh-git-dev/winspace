@@ -19,6 +19,9 @@ public sealed class RecordingConfig
     /// <summary>Copy the finished MP4 to the clipboard as a file, ready to paste into chat or a folder.</summary>
     public bool CopyToClipboard { get; set; } = true;
 
+    /// <summary>After a recording, a small card drops in at the top of the screen to play, copy or find it.</summary>
+    public bool ShowChip { get; set; } = true;
+
     public bool ShowCursor { get; set; } = true;
 
     /// <summary>Start recordings with the microphone on. Off by default; switch it on the timer while recording.</summary>

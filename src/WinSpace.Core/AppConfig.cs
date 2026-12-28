@@ -211,6 +211,9 @@ public sealed class ScreenshotConfig
     public string SaveFolder { get; set; } = ScreenshotStore.DefaultFolder;
     public bool CopyToClipboard { get; set; } = true;
 
+    /// <summary>After a screenshot, a small card drops in at the top of the screen to edit, copy or find it.</summary>
+    public bool ShowChip { get; set; } = true;
+
     /// <summary>Screenshots older than this many days are deleted. 0 keeps them forever.</summary>
     public int KeepDays { get; set; } = 7;
 }
