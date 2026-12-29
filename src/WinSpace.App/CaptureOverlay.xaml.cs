@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -11,14 +12,15 @@ using Drawing = System.Drawing;
 namespace WinSpace;
 
 /// <summary>
-/// Freezes the monitor under the cursor the moment it opens and shows a box centred on the cursor.
-/// The box follows the mouse; a click saves exactly that area.
+/// Freezes every display the moment it opens and shows a box centred on the cursor. The box follows the mouse
+/// anywhere, from one display to another or across both; a click saves exactly that area.
 /// </summary>
 public partial class CaptureOverlay : Window
 {
     private readonly AppController _controller;
     private readonly Drawing.Bitmap _frozen;
-    private readonly PixelRect _screen; // monitor bounds, physical pixels
+    private readonly PixelRect _screen; // all displays together, physical pixels
+    private readonly PixelRect _startDisplay; // the display the cursor was on, relative to _screen: the hint sits there
     private int _boxW;
     private int _boxH;
     private int _cursorX; // physical pixels, relative to the monitor
@@ -31,8 +33,11 @@ public partial class CaptureOverlay : Window
         InitializeComponent();
 
         Native.GetCursorPos(out var cursor);
-        var bounds = System.Windows.Forms.Screen.FromPoint(new Drawing.Point(cursor.X, cursor.Y)).Bounds;
-        _screen = new PixelRect(bounds.X, bounds.Y, bounds.Width, bounds.Height);
+        var displays = System.Windows.Forms.Screen.AllScreens.Select(s => new PixelRect(s.Bounds.X, s.Bounds.Y, s.Bounds.Width, s.Bounds.Height)).ToArray();
+        _screen = RecordingMath.Union(displays);
+        var start = System.Windows.Forms.Screen.FromPoint(new Drawing.Point(cursor.X, cursor.Y)).Bounds;
+        _startDisplay = new PixelRect(start.X - _screen.X, start.Y - _screen.Y, start.Width, start.Height);
+        var bounds = new Drawing.Rectangle(_screen.X, _screen.Y, _screen.Width, _screen.Height);
         _cursorX = cursor.X - bounds.X;
         _cursorY = cursor.Y - bounds.Y;
         _boxW = controller.Config.Screenshot.Width;
@@ -128,6 +133,10 @@ public partial class CaptureOverlay : Window
         var tagTop = r.Bottom + 8 + SizeTag.DesiredSize.Height > ActualHeight ? r.Y - SizeTag.DesiredSize.Height - 8 : r.Bottom + 8;
         System.Windows.Controls.Canvas.SetLeft(SizeTag, Math.Max(0, r.X));
         System.Windows.Controls.Canvas.SetTop(SizeTag, Math.Max(0, tagTop));
+
+        // The hint stays at the top of the display you started on, not across the join between displays.
+        Hint.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        Hint.Margin = new Thickness(Math.Max(0, (_startDisplay.X + _startDisplay.Width / 2.0) / s - Hint.DesiredSize.Width / 2), _startDisplay.Y / s + 24, 0, 0);
     }
 
     private void Save()
